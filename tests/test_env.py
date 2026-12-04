@@ -53,18 +53,31 @@ def test_ne_pas_coter_ne_change_rien_au_stock():
         assert info["q"] == 0 and r == 0.0
 
 
-def test_limite_inventaire_termine_episode():
+def test_limite_inventaire_jamais_depassee():
     env = MarketMakingEnv()
     env.reset(seed=0)
-    env.sim.q = env.q_max  # au bord de la limite
-    # on cote seulement à l'achat très près : finit par acheter et dépasser
-    for _ in range(1000):
-        env.sim.q = env.q_max
-        _, _, term, _, info = env.step(0)
-        if info["breached"]:
-            assert term
-            return
-    raise AssertionError("limite jamais franchie")
+    env.sim.q = env.q_max  # au bord de la limite, on veut encore acheter
+    n_blocked = 0
+    for _ in range(300):
+        q_before = env.sim.q
+        _, _, term, _, info = env.step(0)  # cote bid et ask à 1 tick
+        assert abs(info["q"]) <= env.q_max + 1e-12
+        if q_before >= env.q_max - 1e-12:  # au plafond : pas d'achat possible
+            assert info["bid_blocked"] and not info["bid_fill"]
+            n_blocked += 1
+    assert n_blocked > 0 and not term
+
+
+def test_politique_aleatoire_episodes_complets():
+    env = MarketMakingEnv()
+    for seed in range(5):
+        env.reset(seed=seed)
+        env.action_space.seed(seed)
+        n, done, qmax = 0, False, 0.0
+        while not done:
+            _, _, term, trunc, info = env.step(env.action_space.sample())
+            n += 1; qmax = max(qmax, abs(info["q"])); done = term or trunc
+        assert n == env.T and qmax <= env.q_max + 1e-12
 
 
 def test_fin_de_seance():

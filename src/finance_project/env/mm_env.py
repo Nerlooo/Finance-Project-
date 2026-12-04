@@ -20,12 +20,20 @@ selon le MDP de docs/mdp.md (P0-05).
         V = cash + q * mid. Les frais sont déjà retirés du cash par le
         simulateur : ils sont donc inclus dans ΔV (ne pas les soustraire deux fois).
 
-    info (utilisé par evaluate(), P1-04) : pnl, q, n_trades, mid, cash, t, fees.
+    info (utilisé par evaluate(), P1-04) : pnl, q, n_trades, mid, cash, t, fees,
+        bid_blocked / ask_blocked (côté retiré par la limite ce pas).
 
-    Fin d'épisode :
-        terminated = True si |q| dépasse q_max (+ pénalité terminale optionnelle)
-                     ou si t = T (fin de séance ; le temps restant est dans l'état,
-                     donc c'est une vraie fin et non une troncature).
+    Limite d'inventaire (|q| <= q_max, toujours respectée) :
+        si un achat ferait dépasser +q_max, l'env retire la cotation bid ;
+        si une vente ferait dépasser -q_max, il retire la cotation ask.
+        L'agent garde ses 10 actions ; seul le côté interdit est ignoré.
+        C'est la contrainte de Guéant, Lehalle et Fernandez-Tapia (2013)
+        et la règle de Spooner et al. (2018). Pas de pénalité terminale :
+        elle serait un hyperparamètre de plus et pousserait à finir tôt.
+
+    Fin d'épisode : terminated = True à t = T, et seulement là
+        (le temps restant est dans l'état, donc c'est une vraie fin).
+        Tous les épisodes durent T pas : les métriques sont comparables.
 """
 from __future__ import annotations
 
@@ -55,14 +63,12 @@ class MarketMakingEnv(gym.Env):
         T: int = 1000,              # pas par épisode (1 000 s)
         q_max: float = 0.02,        # BTC, limite d'inventaire
         phi: float = 100.0,         # USDT / BTC^2 / pas, aversion au stock
-        limit_penalty: float = 0.0, # USDT, pénalité si la limite est franchie
         vol_window: int = 30,       # pas pour la volatilité récente
         trend_window: int = 10,     # pas pour la tendance courte
     ):
         super().__init__()
         self.sim = sim if sim is not None else StubMarketSim()
         self.T, self.q_max, self.phi = T, q_max, phi
-        self.limit_penalty = limit_penalty
         self.vol_window, self.trend_window = vol_window, trend_window
 
         self.action_space = spaces.Discrete(len(ACTIONS))
@@ -80,6 +86,14 @@ class MarketMakingEnv(gym.Env):
 
     def step(self, action):
         bid_ticks, ask_ticks = ACTIONS[int(action)]
+        # limite d'inventaire : on retire le côté qui ferait dépasser |q| > q_max
+        size, eps = self.sim.size, 1e-12
+        bid_blocked = bid_ticks is not None and self.sim.q + size > self.q_max + eps
+        ask_blocked = ask_ticks is not None and self.sim.q - size < -self.q_max - eps
+        if bid_blocked:
+            bid_ticks = None
+        if ask_blocked:
+            ask_ticks = None
         fills = self.sim.step(bid_ticks, ask_ticks)
         self.t += 1
         self.n_trades += int(fills["bid_fill"]) + int(fills["ask_fill"])
@@ -90,13 +104,11 @@ class MarketMakingEnv(gym.Env):
         reward = (value - self.prev_value) - self.phi * q * q
         self.prev_value = value
 
-        breached = abs(q) > self.q_max + 1e-12
-        if breached:
-            reward -= self.limit_penalty
-        terminated = breached or self.t >= self.T
+        terminated = self.t >= self.T
         truncated = False
 
-        info = self._info(fills, breached=breached, bid=bid_ticks, ask=ask_ticks)
+        info = self._info(fills, bid=bid_ticks, ask=ask_ticks,
+                          bid_blocked=bid_blocked, ask_blocked=ask_blocked)
         return self._obs(), float(reward), terminated, truncated, info
 
     # ------------------------------------------------------------------

@@ -22,7 +22,7 @@ def run_episode(env, seed):
         _, r, term, trunc, info = env.step(env.action_space.sample())
         pnl.append(info["pnl"]); q.append(info["q"]); rew += r
         done = term or trunc
-    return np.array(pnl), np.array(q), rew, info.get("breached", False), info
+    return np.array(pnl), np.array(q), rew, info
 
 
 def main():
@@ -30,14 +30,13 @@ def main():
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(9, 6), sharex=True)
     finals = []
     for s in SEEDS:
-        pnl, q, rew, breached, info = run_episode(env, s)
+        pnl, q, rew, info = run_episode(env, s)
         finals.append(pnl[-1])
         ax1.plot(pnl, lw=1)
         ax2.plot(q * 1000, lw=1)  # en millièmes de BTC = nombre d'ordres
         print(f"graine {s}: PnL final {pnl[-1]:+8.3f} USDT | récompense {rew:+8.3f} | "
               f"{len(pnl)-1:4d} pas | |q| max {np.abs(q).max():.3f} BTC"
-              + f" | {info['n_trades']} transactions"
-              + ("  (limite franchie)" if breached else ""))
+              + f" | {info['n_trades']} transactions")
     finals = np.array(finals)
     print(f"\nPnL moyen {finals.mean():+.3f} USDT, écart type {finals.std(ddof=1):.3f}")
 
