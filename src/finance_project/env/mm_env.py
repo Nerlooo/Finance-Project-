@@ -62,7 +62,7 @@ class MarketMakingEnv(gym.Env):
         sim=None,
         T: int = 1000,              # pas par épisode (1 000 s)
         q_max: float = 0.02,        # BTC, limite d'inventaire
-        phi: float = 100.0,         # USDT / BTC^2 / pas, aversion au stock
+        phi: float = 5.0,           # USDT / BTC^2 / pas, aversion au stock (réglé en P3-02)
         vol_window: int = 30,       # pas pour la volatilité récente
         trend_window: int = 10,     # pas pour la tendance courte
     ):

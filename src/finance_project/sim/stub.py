@@ -23,14 +23,17 @@ import math
 import numpy as np
 
 # Valeurs provisoires : seront remplacées par configs/market.yaml (P1-01).
+# Choisies pour respecter les proportions du modèle d'Avellaneda-Stoikov
+# (demi-écart optimal de l'ordre de quelques mouvements de prix d'un pas).
 DEFAULT_MARKET = dict(
     s0=96_000.0,     # USDT, prix initial
-    sigma=8.0,       # USDT / sqrt(s), volatilité du mid
+    sigma=1.0,       # USDT / sqrt(s), volatilité du mid
     A=1.0,           # 1/s, intensité d'exécution à delta = 0
-    k=1.5,           # 1/USDT, décroissance de l'intensité avec delta
-    tick=0.1,        # USDT
+    k=1.0,           # 1/USDT, décroissance de l'intensité avec delta
+    tick=0.5,        # USDT, pas de la grille de cotation (niveaux 1, 2, 3 = 0,5 / 1 / 1,5 USDT)
+                     # règle : pas ≈ 1/(2k), pour que le demi-écart optimal d'A-S (≈ 1/k) soit dans la grille
     dt=1.0,          # s, durée d'un pas
-    fee=0.0002,      # 0,02 % du notionnel, frais maker simulés
+    fee=0.0,         # frais maker : 0 (hypothèse d'Avellaneda-Stoikov) ; 0.0002 en test de stress
     size=0.001,      # BTC par ordre
 )
 

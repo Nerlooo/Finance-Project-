@@ -39,6 +39,7 @@ Retenu : **retirer le côté qui ferait dépasser la limite**, sans pénalité n
 ## Résultats
 
 - `uv run pytest tests/test_env.py` : 8 tests verts, dont `check_env` sans avertissement.
-- Politique aléatoire, graines 0–9 : 1 000 pas chacune, |q| max = 0,020 BTC, PnL moyen −18,7 USDT (écart type 2,8), toutes négatives. Attendu.
+- Politique aléatoire, graines 0–9 : 1 000 pas chacune, |q| max = 0,020 BTC. Avec les paramètres actuels (frais 0, voir docs/etat_du_projet.md), PnL moyen +0,41 USDT.
 - Vitesse : ~29 000 pas/s (sur le simulateur provisoire).
 - Paramètres de marché provisoires (σ, A, k, tick) : à remplacer par configs/market.yaml (P1-01).
+- Décisions à jour (frais, grille, φ) : voir docs/etat_du_projet.md.

@@ -1,6 +1,6 @@
 """P1-03, étape 5 : 10 épisodes avec une politique aléatoire.
 
-Attendu : la politique aléatoire PERD de l'argent (frais + stock non maîtrisé).
+Sans frais, la politique aléatoire gagne un peu d'écart mais porte un stock non maîtrisé.
 Usage : uv run python scripts/random_policy.py
 """
 import matplotlib
@@ -41,7 +41,7 @@ def main():
     print(f"\nPnL moyen {finals.mean():+.3f} USDT, écart type {finals.std(ddof=1):.3f}")
 
     ax1.axhline(0, color="k", lw=.6); ax1.set_ylabel("PnL (USDT)")
-    ax1.set_title("Politique aléatoire, 10 épisodes : elle perd de l'argent, comme attendu")
+    ax1.set_title("Politique aléatoire, 10 épisodes : le PnL dépend surtout du stock porté au hasard")
     lim = env.q_max * 1000
     for y in (lim, -lim):
         ax2.axhline(y, color="r", ls="--", lw=.8)

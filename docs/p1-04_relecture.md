@@ -45,5 +45,5 @@ Pour cela : aucune date dans le fichier, bootstrap à graine fixe, valeurs arron
 
 ## Référence de contrôle : politique aléatoire (models/aleatoire/)
 
-PnL moyen −17,74 USDT, IC 95 % [−18,29 ; −17,20], Sharpe −7,2, taux d'exécution 52 %.
+PnL moyen +0,51 USDT, IC 95 % [0,45 ; 0,57], Sharpe 1,80, |q| moyen 0,0084 BTC (frais 0, voir docs/etat_du_projet.md).
 Toute version qui ne fait pas mieux que ça a un problème.
