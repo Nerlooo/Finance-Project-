@@ -1,0 +1,134 @@
+"""P1-03 — Environnement Gymnasium de tenue de marché (MarketMakingEnv).
+
+Relie le simulateur de marché (P1-02) aux algorithmes de Stable-Baselines3,
+selon le MDP de docs/mdp.md (P0-05).
+
+    État : Box(-1, 1, shape=(5,))
+        0  q / q_max                     stock normalisé
+        1  (T - t) / T                   temps restant
+        2  tanh(vol / sigma - 1)         volatilité récente relative à sigma
+        3  déséquilibre du flux          déjà dans [-1, 1]
+        4  tanh(Δmid_10 / (sigma √10))   tendance courte (10 pas)
+    (L'écart du marché sera ajouté quand le simulateur rejouera un vrai carnet :
+     dans le mouvement brownien il est constant et n'apporte rien.)
+
+    Action : Discrete(10)
+        0..8 -> (décalage bid, décalage ask) en ticks, dans {1,2,3} x {1,2,3}
+        9    -> ne pas coter
+
+    Récompense : R_t = V_t - V_{t-1} - phi * q_t^2
+        V = cash + q * mid. Les frais sont déjà retirés du cash par le
+        simulateur : ils sont donc inclus dans ΔV (ne pas les soustraire deux fois).
+
+    info (utilisé par evaluate(), P1-04) : pnl, q, n_trades, mid, cash, t, fees.
+
+    Fin d'épisode :
+        terminated = True si |q| dépasse q_max (+ pénalité terminale optionnelle)
+                     ou si t = T (fin de séance ; le temps restant est dans l'état,
+                     donc c'est une vraie fin et non une troncature).
+"""
+from __future__ import annotations
+
+import itertools
+import math
+from collections import deque
+
+import gymnasium as gym
+import numpy as np
+from gymnasium import spaces
+
+from finance_project.sim.stub import StubMarketSim
+
+# Table des actions : index -> (bid_ticks, ask_ticks) ; None = pas de cotation.
+ACTIONS: list[tuple[int | None, int | None]] = list(itertools.product((1, 2, 3), (1, 2, 3)))
+ACTIONS.append((None, None))
+
+OBS_NAMES = ["q_norm", "time_left", "vol_rel", "imbalance", "trend"]
+
+
+class MarketMakingEnv(gym.Env):
+    metadata = {"render_modes": []}
+
+    def __init__(
+        self,
+        sim=None,
+        T: int = 1000,              # pas par épisode (1 000 s)
+        q_max: float = 0.02,        # BTC, limite d'inventaire
+        phi: float = 100.0,         # USDT / BTC^2 / pas, aversion au stock
+        limit_penalty: float = 0.0, # USDT, pénalité si la limite est franchie
+        vol_window: int = 30,       # pas pour la volatilité récente
+        trend_window: int = 10,     # pas pour la tendance courte
+    ):
+        super().__init__()
+        self.sim = sim if sim is not None else StubMarketSim()
+        self.T, self.q_max, self.phi = T, q_max, phi
+        self.limit_penalty = limit_penalty
+        self.vol_window, self.trend_window = vol_window, trend_window
+
+        self.action_space = spaces.Discrete(len(ACTIONS))
+        self.observation_space = spaces.Box(-1.0, 1.0, shape=(len(OBS_NAMES),), dtype=np.float32)
+
+    # ------------------------------------------------------------------
+    def reset(self, *, seed: int | None = None, options: dict | None = None):
+        super().reset(seed=seed)          # initialise self.np_random avec la graine
+        self.sim.reset(self.np_random)    # le simulateur tire ses aléas du même générateur
+        self.t = 0
+        self.n_trades = 0
+        self.prev_value = self.sim.value
+        self.mids = deque([self.sim.mid], maxlen=max(self.vol_window, self.trend_window) + 1)
+        return self._obs(), self._info(fills=None)
+
+    def step(self, action):
+        bid_ticks, ask_ticks = ACTIONS[int(action)]
+        fills = self.sim.step(bid_ticks, ask_ticks)
+        self.t += 1
+        self.n_trades += int(fills["bid_fill"]) + int(fills["ask_fill"])
+        self.mids.append(self.sim.mid)
+
+        value = self.sim.value
+        q = self.sim.q
+        reward = (value - self.prev_value) - self.phi * q * q
+        self.prev_value = value
+
+        breached = abs(q) > self.q_max + 1e-12
+        if breached:
+            reward -= self.limit_penalty
+        terminated = breached or self.t >= self.T
+        truncated = False
+
+        info = self._info(fills, breached=breached, bid=bid_ticks, ask=ask_ticks)
+        return self._obs(), float(reward), terminated, truncated, info
+
+    # ------------------------------------------------------------------
+    def _obs(self) -> np.ndarray:
+        s = self.sim
+        mids = np.fromiter(self.mids, dtype=np.float64)
+        sig_step = s.sigma * math.sqrt(s.dt)
+
+        if len(mids) > 2:
+            rets = np.diff(mids[-(self.vol_window + 1):])
+            vol_rel = math.tanh(rets.std() / sig_step - 1.0)
+        else:
+            vol_rel = 0.0
+        n = min(self.trend_window, len(mids) - 1)
+        trend = math.tanh((mids[-1] - mids[-1 - n]) / (sig_step * math.sqrt(n))) if n > 0 else 0.0
+
+        obs = np.array(
+            [
+                s.q / self.q_max,
+                (self.T - self.t) / self.T,
+                vol_rel,
+                s.imbalance,
+                trend,
+            ],
+            dtype=np.float32,
+        )
+        return np.clip(obs, self.observation_space.low, self.observation_space.high)
+
+    def _info(self, fills, **extra) -> dict:
+        s = self.sim
+        info = dict(t=self.t, mid=s.mid, q=s.q, cash=s.cash, pnl=s.value, n_trades=self.n_trades)
+        if fills:
+            info.update(fills)
+        info.update(extra)
+        return info
