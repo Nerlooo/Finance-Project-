@@ -1,0 +1,170 @@
+# État du projet — bot de tenue de marché (groupe 1)
+
+Document de référence pour reprendre le travail : ce qui existe dans le dépôt, les choix arrêtés
+et ce que chaque tâche restante doit respecter. Mis à jour à chaque modification.
+
+**Dernière mise à jour :** 4 décembre 2026, après P2-02 (bot v1).
+**Membres :** A = Quentin (marché et évaluation), B = Lorenzo (agent et entraînement).
+
+---
+
+## 1. Règles de travail (obligatoires)
+
+- **Une seule branche : `main`.** Pas de branche par tâche (la règle du site est abandonnée).
+- **Commits locaux, push manuel** par le membre concerné, via GitHub Desktop.
+- Message de commit : `Pxx-yy : titre court`, puis une description en liste à tirets.
+- **Étiquette Git annotée par version du bot** (`v0`, `v1`, …), sur le commit qui range `models/vX/`.
+- Environnement : **uv**, Python **3.12**. Installation : `uv sync`. Tests : `uv run pytest`.
+  Lancer un script : `uv run python scripts/<nom>.py`. Ajouter une dépendance : `uv add <paquet>`
+  (pas de `requirements.txt`, c'est `pyproject.toml` + `uv.lock` qui font foi).
+- Le code vit dans le paquet **`src/finance_project/`** (imposé par uv) :
+  imports en `from finance_project.<module> import ...`, jamais `from src...`.
+- `data/`, `.venv/`, `runs/` et les fichiers macOS `._*` sont exclus de Git.
+
+## 2. Arborescence actuelle
+
+```
+configs/seeds.yaml                     graines fixes (test, validation, entraînement)
+docs/etat_du_projet.md                 ce document
+docs/p1-03_relecture.md                relecture P1-03 (env)
+docs/p1-04_relecture.md                relecture P1-04 (évaluation)
+src/finance_project/sim/stub.py        simulateur PROVISOIRE (à remplacer par sim/market.py, P1-02)
+src/finance_project/env/mm_env.py      MarketMakingEnv (Gymnasium)            — P1-03 ✔
+src/finance_project/eval/evaluate.py   evaluate() commune à toutes les versions — P1-04 ✔
+src/finance_project/agents/qlearning.py  bot v1 Q-learning                    — P2-02 ✔
+scripts/random_policy.py               10 épisodes aléatoires + figure
+scripts/train_v1.py                    entraîne, évalue et range v1
+tests/test_env.py, test_evaluate.py, test_qlearning.py   23 tests
+models/aleatoire/                      politique aléatoire (contrôle)
+models/v1/                             bot v1 (étiquette Git v1)
+figures/p1-03_politique_aleatoire.png
+```
+
+## 3. Décisions de modélisation (à reporter dans `docs/mdp.md`, P0-05)
+
+| # | Décision | Raison |
+|---|---|---|
+| D1 | **État** : `Box(-1, 1, shape=(5,))` = [q/q_max, (T−t)/T, tanh(vol_récente/σ − 1), déséquilibre du flux, tanh(Δmid sur 10 pas / (σ√10))] | conforme à la fiche P1-03 ; l'écart du marché est retiré tant que le simulateur est brownien (constant, sans information) |
+| D2 | **Actions** : `Discrete(10)` ; 0–8 = (niveau bid, niveau ask) ∈ {1,2,3}², ordre `itertools.product((1,2,3),(1,2,3))` ; 9 = ne pas coter. Table `ACTIONS` dans `mm_env.py` | fiche P1-03 |
+| D3 | **Récompense** : R = (V_t − V_{t−1}) − φ·q_t², V = cash + q·mid. Les frais sont déjà déduits du cash par le simulateur : **ne pas les soustraire une seconde fois** | MDP du site |
+| D4 | **Limite d'inventaire** : \|q\| ≤ 0,02 BTC toujours respecté. Au plafond, l'env **retire le côté** qui ferait dépasser (bid à +0,02, ask à −0,02) ; l'agent garde ses 10 actions. **Pas de pénalité, pas de fin anticipée** | contrainte de Guéant–Lehalle–Fernandez-Tapia (2013) et règle de Spooner et al. (2018) ; une pénalité se règle mal (Huang et Ontañón, 2020) ; finir tôt arrêtait les pertes et pouvait être appris |
+| D5 | **Fin d'épisode** : uniquement à t = T = 1 000 pas (`terminated=True`, jamais `truncated`) | le temps restant est dans l'état ; tous les épisodes ont la même durée, les métriques sont comparables |
+| D6 | **Frais maker = 0** dans le modèle de base. 0,02 % devient un **scénario de stress** (P3-03) | avec 0,02 %, chaque exécution coûte 0,0192 USDT, ~100× le gain d'un demi-écart : tout bot qui cote perd, le meilleur choix est de ne jamais coter. Cohérent avec Avellaneda-Stoikov (sans frais) |
+| D7 | **Pas de la grille de cotation** (`tick` du simulateur) ≈ **1/(2k)** : les niveaux 1, 2, 3 encadrent le demi-écart optimal d'A-S (≈ 1/k) | avec la grille au tick réel de Binance (0,01–0,1 USDT) et σ ≈ 8 USDT/√s, le gain d'écart est noyé dans le bruit de prix : rien à apprendre |
+| D8 | **φ = 5** USDT/BTC²/pas par défaut | avec φ = 100, la pénalité (~10/épisode) écrasait le gain d'écart (~0,5) : ne pas coter devenait optimal. φ sera re-balayé en P3-02 |
+| D9 | Taille d'ordre 0,001 BTC, q_max 0,02 BTC, T = 1 000 pas de 1 s | site |
+
+## 4. Contrat du simulateur (pour P1-02, `src/finance_project/sim/market.py`)
+
+L'environnement accepte n'importe quel simulateur passé par `MarketMakingEnv(sim=MarketSim(...))`
+qui respecte cette interface (celle de `sim/stub.py`) :
+
+```python
+sim.reset(rng)                       # rng = np.random.Generator fourni par l'env : l'utiliser pour TOUS les tirages
+sim.step(bid_level, ask_level) -> {"bid_fill": bool, "ask_fill": bool, "fees": float}
+                                     # niveaux 1..3 ou None (pas de cotation) ; delta = niveau * sim.tick
+sim.mid, sim.cash, sim.q, sim.value  # USDT, USDT, BTC, cash + q*mid
+sim.imbalance                        # dans [-1, 1]
+sim.spread                           # USDT
+sim.tick, sim.sigma, sim.dt, sim.size, sim.A, sim.k, sim.fee
+```
+
+Points à respecter :
+- **Ordre dans `step`** : exécutions au mid courant, frais retirés du cash, **puis** le mid bouge
+  (le stock porté subit le risque de prix).
+- Exécution d'une cotation à δ : probabilité `1 − exp(−A·exp(−k·δ)·dt)`.
+- `q` arrondi (`round(q, 9)`) pour éviter 0,019999… au lieu de 0,02.
+- Reproductibilité : même `rng` → mêmes résultats (testé par `test_meme_graine_meme_episode`).
+- Les tests de `tests/test_env.py` doivent passer avec le nouveau simulateur.
+
+Paramètres provisoires de `stub.py` (à remplacer par la calibration P1-01) :
+s0 = 96 000, σ = 1,0 USDT/√s, A = 1,0 /s, k = 1,0 /USDT, tick (pas de grille) = 0,5 USDT, dt = 1 s, fee = 0, size = 0,001 BTC.
+
+## 5. Calibration attendue (P1-01, `configs/market.yaml`)
+
+Clés attendues, mêmes noms que ci-dessus : `s0, sigma, A, k, tick, dt, fee, size`, plus la source et la date.
+- `sigma` en USDT/√s, `k` en 1/USDT, `A` en 1/s, mesurés sur la journée Binance.
+- `tick` = **pas de la grille de cotation**, à fixer à ≈ 1/(2k) (D7), et non le tick de cotation de la bourse
+  (le garder à part sous une autre clé, par ex. `exchange_tick`, s'il est utile).
+- `fee: 0.0` (D6) ; noter 0.0002 sous `fee_stress`.
+- Vérification de cohérence : avec ces valeurs, une politique symétrique (2,2) doit gagner un peu,
+  et ne pas coter doit donner exactement 0.
+
+## 6. Graines (`configs/seeds.yaml`)
+
+| Usage | Graines | Règle |
+|---|---|---|
+| Test (registre) | 10000–10099 | **jamais** pour entraîner ni régler |
+| Validation (réglages : γ d'A-S, φ, hyperparamètres) | 1000–1099 | |
+| Lancements d'entraînement | 0, 1, 2 | épisodes d'entraînement : 100000·(graine+1) + i |
+| Bootstrap de l'IC | 0 | |
+
+Lecture : `from finance_project.eval.evaluate import load_seeds` → `load_seeds("test" | "validation" | "train_runs")`.
+
+## 7. Évaluation commune (`evaluate`)
+
+```python
+from finance_project.env.mm_env import MarketMakingEnv
+from finance_project.eval.evaluate import evaluate
+m = evaluate(politique, MarketMakingEnv(), out_dir="models/v0/as", name="v0 Avellaneda-Stoikov")
+```
+
+- `politique` : fonction `obs -> action` (int 0–9), ou modèle SB3 (`predict`, déterministe).
+  Méthode `reset(seed)` optionnelle, appelée à chaque épisode.
+- Sans `seeds` : les 100 graines de test. Écrit `metrics.json` (déterministe, octet par octet),
+  `episodes.csv`, `pnl_distribution.png`.
+- Métriques : `pnl_mean`, `pnl_std`, `pnl_ci95` (bootstrap), `sharpe_mean` (par séance, non annualisé),
+  `q_abs_max_mean`, `q_abs_max_worst`, `q_abs_mean`, `trades_mean`, `fill_rate`, `max_drawdown_mean`,
+  `max_drawdown_worst`, `reward_mean`. Le PnL valorise le stock restant au mid (non liquidé).
+- `info` renvoyé par `env.step` : `t, mid, q, cash, pnl, n_trades, bid_fill, ask_fill, fees,
+  bid, ask` (niveaux réellement cotés après la limite), `bid_blocked, ask_blocked`.
+
+## 8. Contenu d'un dossier `models/vX/` (appliqué à v1, à reprendre en P2-03)
+
+`config.yaml` (tous les réglages + paramètres de marché), poids (`q_table.npy`, ou `.zip` SB3),
+`metrics.json`, `episodes.csv`, `pnl_distribution.png`, `learning_curve.png`, `notes.md`
+(ce qui change, hypothèse, réglages et pourquoi, tableau comparatif, lecture, limites).
+
+## 9. Registre des résultats (100 graines de test, simulateur provisoire, frais 0)
+
+| Version | PnL moyen (USDT) | IC 95 % | Sharpe | \|q\| moyen | \|q\| max moyen | Récompense |
+|---|---|---|---|---|---|---|
+| Aléatoire (contrôle) | 0,512 | [0,447 ; 0,574] | 1,80 | 0,0084 | 0,0183 | −0,009 |
+| v0 naïf ±1, ±2, A-S | à faire (P2-01) | | | | | |
+| **v1 Q-learning** | 0,609 | [0,588 ; 0,630] | 5,91 | 0,0026 | 0,0095 | 0,552 |
+
+v1 est saisi dans le registre du site. Repère utile pour v0 : une règle écrite à la main
+« long → (3,1), court → (1,3), sinon (2,2) » obtient environ 0,60 de PnL, Sharpe 4,5, récompense 0,51
+(graines de validation) ; A-S devrait faire au moins aussi bien.
+
+## 10. Bot v1 — choix retenus (P2-02)
+
+- État discrétisé 5 × 3 × 2 = 30 cases : stock (bornes −0,6/−0,2/0,2/0,6 de q/q_max),
+  temps restant (1/3, 2/3), volatilité (vol_rel > 0).
+- α : 0,05 → 0,005 linéaire ; **γ = 0,9** (0,99 donnait une courbe instable : ~100 pas de bruit de prix
+  par valeur Q) ; ε : 1 → 0,05 sur 70 % de 1 500 épisodes.
+- Politique apprise : long → prix de vente serré, court → prix d'achat serré, neutre → (2,2) :
+  la logique du prix de réservation d'A-S (`models/v1/policy_map.png`).
+
+## 11. Ce que les tâches restantes doivent en tenir compte
+
+- **P0-05 (mdp.md)** : reprendre D1 à D9 tels quels.
+- **P1-01** : produire `configs/market.yaml` avec les clés de la section 5 ; respecter D6 et D7.
+- **P1-02** : `src/finance_project/sim/market.py`, classe `MarketSim` respectant la section 4 ;
+  quand elle existe, remplacer le simulateur par défaut dans `MarketMakingEnv.__init__`
+  (lecture de `configs/market.yaml`) et relancer `scripts/train_v1.py` pour mettre v1 à jour.
+- **P2-01 (v0)** : `src/finance_project/agents/baselines.py`, politiques `obs -> action` :
+  - naïf ±1 = action 0 ; naïf ±2 = action 4 (constantes) ;
+  - A-S : q = obs[0]·q_max, T−t = obs[1]·T·dt ; r = s − q·γ·σ²·(T−t) ;
+    demi-écart = ½[γσ²(T−t) + (2/γ)ln(1+γ/k)] ; δ_bid = (s − r) + demi-écart, δ_ask = (r − s) + demi-écart ;
+    niveaux = arrondi(δ/tick) borné à [1, 3] ; σ, k, tick lus sur `env.unwrapped.sim`.
+  - γ choisi sur les graines de **validation** ; évaluer avec `evaluate`, ranger dans `models/v0/<variante>/`,
+    saisir au registre du site.
+- **P2-03** : `scripts/compare.py` peut lire tous les `models/*/metrics.json` ; format section 8.
+- **P2-04 (plot_episode)** : tout ce qu'il faut est dans `info` (section 7).
+- **P3-03 (stress)** : scénarios via les paramètres du simulateur : `fee=0.0002`, `sigma×2`, `k` ou `A` réduits.
+
+## 12. Points ouverts
+
+- Simulateur réel (P1-02) et calibration (P1-01) pas encore livrés : tous les chiffres viennent de `stub.py`.
+- Le bit de volatilité de v1 est inutile tant que σ est constant dans le simulateur.

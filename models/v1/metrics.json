@@ -1,0 +1,40 @@
+{
+  "name": "v1 Q-learning",
+  "n_episodes": 100,
+  "seeds": {
+    "first": 10000,
+    "last": 10099,
+    "count": 100
+  },
+  "env": {
+    "T": 1000,
+    "q_max": 0.02,
+    "phi": 5.0
+  },
+  "units": {
+    "pnl": "USDT",
+    "q": "BTC",
+    "sharpe": "par séance, non annualisé"
+  },
+  "bootstrap": {
+    "seed": 0,
+    "n_boot": 10000,
+    "level": 0.95
+  },
+  "pnl_mean": 0.608912,
+  "pnl_std": 0.107318,
+  "pnl_ci95": [
+    0.588079,
+    0.629505
+  ],
+  "sharpe_mean": 5.911385,
+  "sharpe_std": 1.331171,
+  "q_abs_max_mean": 0.00945,
+  "q_abs_max_worst": 0.02,
+  "q_abs_mean": 0.00264,
+  "trades_mean": 599.13,
+  "fill_rate": 0.299569,
+  "max_drawdown_mean": 0.057375,
+  "max_drawdown_worst": 0.218038,
+  "reward_mean": 0.552443
+}
