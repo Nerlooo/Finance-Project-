@@ -1,1 +1,20 @@
+# macOS (disque externe exFAT)
 ._*
+.DS_Store
+
+# Données : hors Git
+data/
+
+# Environnement uv / Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Entraînement : logs TensorBoard
+runs/
+
+# Secrets
+.env
