@@ -1,0 +1,40 @@
+{
+  "name": "Aléatoire",
+  "n_episodes": 100,
+  "seeds": {
+    "first": 10000,
+    "last": 10099,
+    "count": 100
+  },
+  "env": {
+    "T": 1000,
+    "q_max": 0.02,
+    "phi": 100.0
+  },
+  "units": {
+    "pnl": "USDT",
+    "q": "BTC",
+    "sharpe": "par séance, non annualisé"
+  },
+  "bootstrap": {
+    "seed": 0,
+    "n_boot": 10000,
+    "level": 0.95
+  },
+  "pnl_mean": -17.741717,
+  "pnl_std": 2.844804,
+  "pnl_ci95": [
+    -18.293905,
+    -17.195862
+  ],
+  "sharpe_mean": -7.217149,
+  "sharpe_std": 2.827688,
+  "q_abs_max_mean": 0.01909,
+  "q_abs_max_worst": 0.02,
+  "q_abs_mean": 0.009234,
+  "trades_mean": 932.25,
+  "fill_rate": 0.52306,
+  "max_drawdown_mean": 17.9388,
+  "max_drawdown_worst": 25.485806,
+  "reward_mean": -29.7091
+}
