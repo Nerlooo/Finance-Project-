@@ -1,0 +1,40 @@
+{
+  "name": "v2 DQN, graine 1",
+  "n_episodes": 100,
+  "seeds": {
+    "first": 10000,
+    "last": 10099,
+    "count": 100
+  },
+  "env": {
+    "T": 1000,
+    "q_max": 0.02,
+    "phi": 5.0
+  },
+  "units": {
+    "pnl": "USDT",
+    "q": "BTC",
+    "sharpe": "par séance, non annualisé"
+  },
+  "bootstrap": {
+    "seed": 0,
+    "n_boot": 10000,
+    "level": 0.95
+  },
+  "pnl_mean": 0.560524,
+  "pnl_std": 0.207296,
+  "pnl_ci95": [
+    0.520205,
+    0.600633
+  ],
+  "sharpe_mean": 2.946979,
+  "sharpe_std": 1.132326,
+  "q_abs_max_mean": 0.01439,
+  "q_abs_max_worst": 0.02,
+  "q_abs_mean": 0.005249,
+  "trades_mean": 531.29,
+  "fill_rate": 0.265729,
+  "max_drawdown_mean": 0.131253,
+  "max_drawdown_worst": 0.490044,
+  "reward_mean": 0.35494
+}

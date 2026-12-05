@@ -3,7 +3,7 @@
 Document de référence pour reprendre le travail : ce qui existe dans le dépôt, les choix arrêtés
 et ce que chaque tâche restante doit respecter. Mis à jour à chaque modification.
 
-**Dernière mise à jour :** 5 décembre 2026, ajout de la liste d'intégration (`docs/integration_travaux_quentin.md`).
+**Dernière mise à jour :** 5 décembre 2026, après P3-01 (bot v2 DQN).
 **Membres :** A = Quentin (marché et évaluation), B = Lorenzo (agent et entraînement).
 
 ---
@@ -33,11 +33,15 @@ src/finance_project/sim/stub.py        simulateur PROVISOIRE (à remplacer par s
 src/finance_project/env/mm_env.py      MarketMakingEnv (Gymnasium)            — P1-03 ✔
 src/finance_project/eval/evaluate.py   evaluate() commune à toutes les versions — P1-04 ✔
 src/finance_project/agents/qlearning.py  bot v1 Q-learning                    — P2-02 ✔
+src/finance_project/agents/dqn.py      bot v2 DQN (Stable-Baselines3)          — P3-01 ✔
 scripts/random_policy.py               10 épisodes aléatoires + figure
 scripts/train_v1.py                    entraîne, évalue et range v1
-tests/test_env.py, test_evaluate.py, test_qlearning.py   23 tests
+scripts/train_v2.py                    v2 : `train --seed s` (0, 1, 2) puis `report`
+tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py   28 tests
 models/aleatoire/                      politique aléatoire (contrôle)
-models/v1/                             bot v1 (étiquette Git v1)
+models/v1/                             bot v1 (étiquette Git v1) ; seeds_summary.json = v1 sur 3 graines
+models/v2/                             bot v2 (étiquette Git v2) ; seed0/ seed1/ seed2/ + version retenue à la racine
+runs/                                  journaux TensorBoard (hors Git) : uv run tensorboard --logdir runs
 figures/p1-03_politique_aleatoire.png
 ```
 
@@ -133,8 +137,11 @@ m = evaluate(politique, MarketMakingEnv(), out_dir="models/v0/as", name="v0 Avel
 | Aléatoire (contrôle) | 0,512 | [0,447 ; 0,574] | 1,80 | 0,0084 | 0,0183 | −0,009 |
 | v0 naïf ±1, ±2, A-S | à faire (P2-01) | | | | | |
 | **v1 Q-learning** | 0,609 | [0,588 ; 0,630] | 5,91 | 0,0026 | 0,0095 | 0,552 |
+| v1, moyenne 3 graines | 0,609 ± 0,003 | | 6,22 ± 0,60 | 0,0025 | 0,0088 | 0,557 ± 0,010 |
+| v2 DQN (graine 0, retenue) | 0,600 | [0,575 ; 0,626] | 4,84 | 0,0032 | 0,0115 | 0,507 |
+| v2, moyenne 3 graines | 0,600 ± 0,040 | | 4,15 ± 1,05 | 0,0041 | 0,0133 | 0,450 ± 0,083 |
 
-v1 est saisi dans le registre du site. Repère utile pour v0 : une règle écrite à la main
+v1 et v2 sont saisis dans le registre du site. **v2 ne bat pas v1** (explication section 10 bis). Repère utile pour v0 : une règle écrite à la main
 « long → (3,1), court → (1,3), sinon (2,2) » obtient environ 0,60 de PnL, Sharpe 4,5, récompense 0,51
 (graines de validation) ; A-S devrait faire au moins aussi bien.
 
@@ -146,6 +153,20 @@ v1 est saisi dans le registre du site. Repère utile pour v0 : une règle écrit
   par valeur Q) ; ε : 1 → 0,05 sur 70 % de 1 500 épisodes.
 - Politique apprise : long → prix de vente serré, court → prix d'achat serré, neutre → (2,2) :
   la logique du prix de réservation d'A-S (`models/v1/policy_map.png`).
+
+## 10 bis. Bot v2 — choix retenus (P3-01)
+
+- DQN de Stable-Baselines3, `MlpPolicy` 64×64, sur les 5 variables continues ; mêmes 10 actions.
+- lr 3e-4 constant, tampon 100 000, batch 128, γ = 0,9, ε 1 → 0,02 sur 30 %, réseau cible tous les 2 000 pas,
+  300 000 pas par graine (0, 1, 2). Réglages choisis sur la validation (7 essais, `models/v2/notes.md`).
+- **Récompense × 1 000 pendant l'entraînement seulement** (`TrainingEnv`) ; évaluation en USDT.
+- **Choix du modèle : meilleur point de validation** (30 graines, tous les 25 000 pas). Sans cela, le DQN
+  se dégrade en fin d'entraînement : le bruit q·Δmid vaut ~10× le gain moyen par pas.
+- Résultat : même PnL que v1, Sharpe plus faible, 8× plus de dispersion entre graines. Raison : dans le
+  simulateur provisoire, déséquilibre et tendance sont du bruit par construction. À retester sur données
+  réelles (P1-02) : c'est là que l'hypothèse de v2 peut se vérifier.
+- Charger le modèle : `from finance_project.agents.dqn import load` → `load("models/v2/model.zip")`,
+  utilisable directement par `evaluate()`.
 
 ## 11. Ce que les tâches restantes doivent en tenir compte
 
@@ -164,8 +185,12 @@ v1 est saisi dans le registre du site. Repère utile pour v0 : une règle écrit
 - **P2-03** : `scripts/compare.py` peut lire tous les `models/*/metrics.json` ; format section 8.
 - **P2-04 (plot_episode)** : tout ce qu'il faut est dans `info` (section 7).
 - **P3-03 (stress)** : scénarios via les paramètres du simulateur : `fee=0.0002`, `sigma×2`, `k` ou `A` réduits.
+  Politiques à passer : v1 (`QTablePolicy.load("models/v1/q_table.npy")`), v2 (`dqn.load("models/v2/model.zip")`).
+- **P3-02 (v3 PPO, fil B)** : repartira du même protocole que v2 (3 graines, choix sur validation, récompense × 1 000).
+- **P4-02 (carte de politique)** : `dqn.policy_grid(model)` donne déjà l'action sur une grille stock × temps restant.
 
 ## 12. Points ouverts
 
 - Simulateur réel (P1-02) et calibration (P1-01) pas encore livrés : tous les chiffres viennent de `stub.py`.
 - Le bit de volatilité de v1 est inutile tant que σ est constant dans le simulateur.
+- Comparaison v1 / v2 contre v0 impossible tant que P2-01 n'est pas livré.

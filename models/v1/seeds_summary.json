@@ -1,0 +1,40 @@
+{
+  "note": "v1 réentraîné sur les graines 1 et 2 (mêmes réglages) pour mesurer l'écart entre graines ; la version rangée reste la graine 0.",
+  "par_graine": {
+    "0": {
+      "pnl_mean": 0.608912,
+      "sharpe_mean": 5.911385,
+      "q_abs_mean": 0.00264,
+      "q_abs_max_mean": 0.00945,
+      "reward_mean": 0.552443
+    },
+    "1": {
+      "pnl_mean": 0.605059,
+      "sharpe_mean": 6.914805,
+      "q_abs_mean": 0.002262,
+      "q_abs_max_mean": 0.00707,
+      "reward_mean": 0.568649
+    },
+    "2": {
+      "pnl_mean": 0.611828,
+      "sharpe_mean": 5.845644,
+      "q_abs_mean": 0.002704,
+      "q_abs_max_mean": 0.00986,
+      "reward_mean": 0.550342
+    }
+  },
+  "moyenne_3_graines": {
+    "pnl_mean": 0.6085996666666666,
+    "sharpe_mean": 6.223944666666667,
+    "q_abs_mean": 0.0025353333333333334,
+    "q_abs_max_mean": 0.008793333333333334,
+    "reward_mean": 0.5571446666666667
+  },
+  "ecart_type_3_graines": {
+    "pnl_mean": 0.0033952914946044637,
+    "sharpe_mean": 0.5992048647168459,
+    "q_abs_mean": 0.00023886676900174554,
+    "q_abs_max_mean": 0.0015064638506560102,
+    "reward_mean": 0.010018274019676882
+  }
+}

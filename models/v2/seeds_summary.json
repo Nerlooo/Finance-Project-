@@ -1,0 +1,52 @@
+{
+  "graine_retenue": 0,
+  "par_graine": {
+    "0": {
+      "pnl_mean": 0.6003,
+      "pnl_ci95": [
+        0.574552,
+        0.625535
+      ],
+      "sharpe_mean": 4.839158,
+      "q_abs_mean": 0.003216,
+      "q_abs_max_mean": 0.01153,
+      "reward_mean": 0.507412
+    },
+    "1": {
+      "pnl_mean": 0.560524,
+      "pnl_ci95": [
+        0.520205,
+        0.600633
+      ],
+      "sharpe_mean": 2.946979,
+      "q_abs_mean": 0.005249,
+      "q_abs_max_mean": 0.01439,
+      "reward_mean": 0.35494
+    },
+    "2": {
+      "pnl_mean": 0.640425,
+      "pnl_ci95": [
+        0.607163,
+        0.673246
+      ],
+      "sharpe_mean": 4.664222,
+      "q_abs_mean": 0.00379,
+      "q_abs_max_mean": 0.01383,
+      "reward_mean": 0.486345
+    }
+  },
+  "moyenne_3_graines": {
+    "pnl_mean": 0.6004163333333333,
+    "sharpe_mean": 4.150119666666666,
+    "q_abs_mean": 0.004085,
+    "q_abs_max_mean": 0.01325,
+    "reward_mean": 0.4495656666666667
+  },
+  "ecart_type_3_graines": {
+    "pnl_mean": 0.03995062703304334,
+    "sharpe_mean": 1.0456152489631803,
+    "q_abs_mean": 0.0010481130664198402,
+    "q_abs_max_mean": 0.0015156516750229915,
+    "reward_mean": 0.08262243772930773
+  }
+}
