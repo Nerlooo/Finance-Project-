@@ -45,3 +45,21 @@ def test_meme_graine_meme_modele():
 def test_carte_de_politique():
     g = policy_grid(make_model(DQNConfig(**PETIT), run_seed=0))
     assert g.shape == (21, 11) and g.min() >= 0 and g.max() <= 9
+
+
+def test_chargement_lit_les_poids_en_memoire(tmp_path, monkeypatch):
+    """Régression macOS : torch.load ne doit recevoir que des BytesIO, pas le flux du zip."""
+    import io
+    import torch
+    model = make_model(DQNConfig(**PETIT), run_seed=0)
+    model.save(tmp_path / "m.zip")
+    recu, original = [], torch.load
+
+    def espion(f, *a, **k):
+        recu.append(type(f))
+        return original(f, *a, **k)
+
+    monkeypatch.setattr(torch, "load", espion)
+    load(tmp_path / "m.zip")
+    assert recu and all(t is io.BytesIO for t in recu)
+    assert torch.load is espion  # la fonction d'origine (ici l'espion) est restaurée

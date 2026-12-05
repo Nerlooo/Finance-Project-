@@ -3,7 +3,7 @@
 Document de référence pour reprendre le travail : ce qui existe dans le dépôt, les choix arrêtés
 et ce que chaque tâche restante doit respecter. Mis à jour à chaque modification.
 
-**Dernière mise à jour :** 5 décembre 2026, après P3-01 (bot v2 DQN).
+**Dernière mise à jour :** 5 décembre 2026, après P3-01 (bot v2 DQN) et le correctif de chargement sur macOS.
 **Membres :** A = Quentin (marché et évaluation), B = Lorenzo (agent et entraînement).
 
 ---
@@ -37,7 +37,7 @@ src/finance_project/agents/dqn.py      bot v2 DQN (Stable-Baselines3)          �
 scripts/random_policy.py               10 épisodes aléatoires + figure
 scripts/train_v1.py                    entraîne, évalue et range v1
 scripts/train_v2.py                    v2 : `train --seed s` (0, 1, 2) puis `report`
-tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py   28 tests
+tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py   29 tests
 models/aleatoire/                      politique aléatoire (contrôle)
 models/v1/                             bot v1 (étiquette Git v1) ; seeds_summary.json = v1 sur 3 graines
 models/v2/                             bot v2 (étiquette Git v2) ; seed0/ seed1/ seed2/ + version retenue à la racine
@@ -167,6 +167,9 @@ v1 et v2 sont saisis dans le registre du site. **v2 ne bat pas v1** (explication
   réelles (P1-02) : c'est là que l'hypothèse de v2 peut se vérifier.
 - Charger le modèle : `from finance_project.agents.dqn import load` → `load("models/v2/model.zip")`,
   utilisable directement par `evaluate()`.
+  **Toujours passer par ce `load()`, jamais par `DQN.load` directement** : sur macOS, torch 2.15 n'arrive pas
+  à lire les poids en flux depuis le zip (« PytorchStreamReader failed reading file .data/serialization_id ») ;
+  `load()` les lit d'abord en mémoire. Même règle pour les modèles PPO de v3.
 
 ## 11. Ce que les tâches restantes doivent en tenir compte
 

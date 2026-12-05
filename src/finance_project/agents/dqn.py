@@ -10,11 +10,14 @@ l'évaluation (evaluate) utilise toujours l'environnement en USDT, non modifié.
 """
 from __future__ import annotations
 
+import io
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import gymnasium as gym
 import numpy as np
+import torch
 import yaml
 from stable_baselines3 import DQN
 from stable_baselines3.common.callbacks import BaseCallback
@@ -122,8 +125,29 @@ def train(cfg: DQNConfig, run_seed: int, tb_log: str | None = None, run_name: st
                    "best_step": cb.best_step, "best_val_reward": cb.best_reward}
 
 
+@contextmanager
+def _torch_load_from_memory():
+    """Stable-Baselines3 passe à torch.load les poids en flux, lus directement dans le zip.
+    Sur macOS, torch 2.15 échoue sur ce flux (« PytorchStreamReader failed reading file
+    .data/serialization_id »). On lit d'abord le contenu en mémoire (BytesIO), ce qui marche partout."""
+    original = torch.load
+
+    def load_from_memory(f, *args, **kwargs):
+        if hasattr(f, "read") and not isinstance(f, io.BytesIO):
+            f = io.BytesIO(f.read())
+        return original(f, *args, **kwargs)
+
+    torch.load = load_from_memory
+    try:
+        yield
+    finally:
+        torch.load = original
+
+
 def load(path: Path | str) -> DQN:
-    return DQN.load(path, device="cpu")
+    """Charge un modèle DQN sauvegardé (fonctionne sur macOS, Linux et Windows)."""
+    with _torch_load_from_memory():
+        return DQN.load(path, device="cpu")
 
 
 def save_config(cfg: DQNConfig, path: Path, extra: dict | None = None) -> None:
