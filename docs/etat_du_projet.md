@@ -3,7 +3,7 @@
 Document de référence pour reprendre le travail : ce qui existe dans le dépôt, les choix arrêtés
 et ce que chaque tâche restante doit respecter. Mis à jour à chaque modification.
 
-**Dernière mise à jour :** 4 décembre 2026, après P2-02 (bot v1).
+**Dernière mise à jour :** 5 décembre 2026, ajout de la liste d'intégration (`docs/integration_travaux_quentin.md`).
 **Membres :** A = Quentin (marché et évaluation), B = Lorenzo (agent et entraînement).
 
 ---
@@ -26,6 +26,7 @@ et ce que chaque tâche restante doit respecter. Mis à jour à chaque modificat
 ```
 configs/seeds.yaml                     graines fixes (test, validation, entraînement)
 docs/etat_du_projet.md                 ce document
+docs/integration_travaux_quentin.md    ce que le fil B reprend quand les livrables du fil A arrivent
 docs/p1-03_relecture.md                relecture P1-03 (env)
 docs/p1-04_relecture.md                relecture P1-04 (évaluation)
 src/finance_project/sim/stub.py        simulateur PROVISOIRE (à remplacer par sim/market.py, P1-02)
