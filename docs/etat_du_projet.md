@@ -3,7 +3,7 @@
 Document de référence pour reprendre le travail : ce qui existe dans le dépôt, les choix arrêtés
 et ce que chaque tâche restante doit respecter. Mis à jour à chaque modification.
 
-**Dernière mise à jour :** 5 décembre 2026, après P3-01 (bot v2 DQN) et le correctif de chargement sur macOS.
+**Dernière mise à jour :** 6 décembre 2026, après P3-02 (bots v3 PPO et v3b).
 **Membres :** A = Quentin (marché et évaluation), B = Lorenzo (agent et entraînement).
 
 ---
@@ -34,13 +34,17 @@ src/finance_project/env/mm_env.py      MarketMakingEnv (Gymnasium)            �
 src/finance_project/eval/evaluate.py   evaluate() commune à toutes les versions — P1-04 ✔
 src/finance_project/agents/qlearning.py  bot v1 Q-learning                    — P2-02 ✔
 src/finance_project/agents/dqn.py      bot v2 DQN (Stable-Baselines3)          — P3-01 ✔
+src/finance_project/agents/ppo.py      bots v3 / v3b PPO, marchés variés       — P3-02 ✔
 scripts/random_policy.py               10 épisodes aléatoires + figure
 scripts/train_v1.py                    entraîne, évalue et range v1
 scripts/train_v2.py                    v2 : `train --seed s` (0, 1, 2) puis `report`
-tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py   29 tests
+scripts/train_v3.py                    v3 : `sweep --phi` (2, 5, 10), `train --seed` (1, 2), `v3b`, `report`
+tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py   35 tests
 models/aleatoire/                      politique aléatoire (contrôle)
 models/v1/                             bot v1 (étiquette Git v1) ; seeds_summary.json = v1 sur 3 graines
 models/v2/                             bot v2 (étiquette Git v2) ; seed0/ seed1/ seed2/ + version retenue à la racine
+models/v3/                             bot v3 (étiquette v3) ; phi2/ phi5/ phi10/ (= graine 0), seed1/ seed2/, robustesse.png
+models/v3b/                            bot v3b, actions continues (étiquette v3b)
 runs/                                  journaux TensorBoard (hors Git) : uv run tensorboard --logdir runs
 figures/p1-03_politique_aleatoire.png
 ```
@@ -58,6 +62,9 @@ figures/p1-03_politique_aleatoire.png
 | D7 | **Pas de la grille de cotation** (`tick` du simulateur) ≈ **1/(2k)** : les niveaux 1, 2, 3 encadrent le demi-écart optimal d'A-S (≈ 1/k) | avec la grille au tick réel de Binance (0,01–0,1 USDT) et σ ≈ 8 USDT/√s, le gain d'écart est noyé dans le bruit de prix : rien à apprendre |
 | D8 | **φ = 5** USDT/BTC²/pas par défaut | avec φ = 100, la pénalité (~10/épisode) écrasait le gain d'écart (~0,5) : ne pas coter devenait optimal. φ sera re-balayé en P3-02 |
 | D9 | Taille d'ordre 0,001 BTC, q_max 0,02 BTC, T = 1 000 pas de 1 s | site |
+| D10 | **Volatilité de l'état normalisée par `sigma_ref`** (σ du simulateur à la création, fixe), plus par le σ courant | avec des marchés variés (v3), σ change à chaque épisode : normaliser par le σ courant cacherait à l'agent que le marché est agité. Sans effet quand σ est fixe |
+| D11 | **Marchés variés** : `MarketMakingEnv(randomize={"sigma": (0.5, 2.0), "k": (0.6, 1.6)})`, tirage log-uniforme à chaque `reset`, avec le générateur de l'épisode (reproductible). σ et k sont renvoyés dans `info` | P3-02 ; plages : σ de ÷2 à ×2 ; k tel que 1/k reste dans la grille |
+| D12 | **Actions continues** (v3b) : `continuous_actions=True` → `Box(-1, 1, (2,))`, niveau = 2 + a ∈ [1, 3], pas d'action « ne pas coter » | P3-02 |
 
 ## 4. Contrat du simulateur (pour P1-02, `src/finance_project/sim/market.py`)
 
@@ -121,8 +128,9 @@ m = evaluate(politique, MarketMakingEnv(), out_dir="models/v0/as", name="v0 Avel
 - Métriques : `pnl_mean`, `pnl_std`, `pnl_ci95` (bootstrap), `sharpe_mean` (par séance, non annualisé),
   `q_abs_max_mean`, `q_abs_max_worst`, `q_abs_mean`, `trades_mean`, `fill_rate`, `max_drawdown_mean`,
   `max_drawdown_worst`, `reward_mean`. Le PnL valorise le stock restant au mid (non liquidé).
-- `info` renvoyé par `env.step` : `t, mid, q, cash, pnl, n_trades, bid_fill, ask_fill, fees,
-  bid, ask` (niveaux réellement cotés après la limite), `bid_blocked, ask_blocked`.
+- `info` renvoyé par `env.step` : `t, mid, q, cash, pnl, n_trades, sigma, k, bid_fill, ask_fill, fees,
+  bid, ask` (niveaux réellement cotés après la limite ; réels pour v3b), `bid_blocked, ask_blocked`.
+- `evaluate()` accepte aussi les politiques à actions continues (tableau de 2 valeurs).
 
 ## 8. Contenu d'un dossier `models/vX/` (appliqué à v1, à reprendre en P2-03)
 
@@ -140,8 +148,15 @@ m = evaluate(politique, MarketMakingEnv(), out_dir="models/v0/as", name="v0 Avel
 | v1, moyenne 3 graines | 0,609 ± 0,003 | | 6,22 ± 0,60 | 0,0025 | 0,0088 | 0,557 ± 0,010 |
 | v2 DQN (graine 0, retenue) | 0,600 | [0,575 ; 0,626] | 4,84 | 0,0032 | 0,0115 | 0,507 |
 | v2, moyenne 3 graines | 0,600 ± 0,040 | | 4,15 ± 1,05 | 0,0041 | 0,0133 | 0,450 ± 0,083 |
+| **v3 PPO φ = 10 (graine 2, retenue)** | 0,594 | [0,574 ; 0,614] | **6,08** | **0,0024** | 0,0088 | 0,546 |
+| v3, moyenne 3 graines | 0,604 ± 0,014 | | 5,00 ± 1,03 | 0,0032 | 0,0108 | 0,511 ± 0,041 |
+| v3b PPO continu (1 graine) | **0,622** | [0,601 ; 0,643] | 5,82 | 0,0027 | 0,0095 | 0,564 |
 
-v1 et v2 sont saisis dans le registre du site. **v2 ne bat pas v1** (explication section 10 bis). Repère utile pour v0 : une règle écrite à la main
+Marchés variés (mêmes 100 graines de test, σ et k tirés) — Sharpe : aléatoire 2,08 ; v1 6,21 ; v2 5,00 ;
+v3 6,39 ; v3b 6,41 (`models/v3/robustesse.png`). Toutes les récompenses ci-dessus sont calculées avec φ = 5.
+
+v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (section 10 bis) ;
+**v3 retenu bat v1 de peu, mais pas en moyenne sur 3 graines** (section 10 ter). Repère utile pour v0 : une règle écrite à la main
 « long → (3,1), court → (1,3), sinon (2,2) » obtient environ 0,60 de PnL, Sharpe 4,5, récompense 0,51
 (graines de validation) ; A-S devrait faire au moins aussi bien.
 
@@ -171,6 +186,23 @@ v1 et v2 sont saisis dans le registre du site. **v2 ne bat pas v1** (explication
   à lire les poids en flux depuis le zip (« PytorchStreamReader failed reading file .data/serialization_id ») ;
   `load()` les lit d'abord en mémoire. Même règle pour les modèles PPO de v3.
 
+## 10 ter. Bots v3 et v3b — choix retenus (P3-02)
+
+- PPO de Stable-Baselines3, 4 environnements parallèles × 1 024 pas par mise à jour, lr 3e-4, 10 epochs,
+  batch 256, γ = 0,9, λ = 0,95, entropie 0,01, réseau 64×64, 300 000 pas par graine.
+- **Récompense normalisée par `VecNormalize`** (récompense seule, pas l'état) : seul réglage qui a aidé PPO
+  parmi 8 essais (`models/v3/notes.md`). Rien à recharger à l'inférence.
+- Entraînement **et** validation sur marchés variés (D11) ; meilleur point de validation conservé.
+- **φ = 10** retenu parmi {2, 5, 10} au **Sharpe** de validation (la récompense dépend de φ, elle ne compare
+  pas des φ différents). L'évaluation de toutes les versions garde φ = 5 pour que la colonne récompense
+  reste comparable.
+- Version retenue : graine 2 (meilleure en validation). Charger : `from finance_project.agents.ppo import load`.
+- v3b : mêmes réglages, actions continues (D12), graine 0. Charger avec `ppo.load`, évaluer avec
+  `MarketMakingEnv(continuous_actions=True)`.
+- Lecture : v3 retenu a le meilleur Sharpe et le plus petit stock, v3b le meilleur PnL ; mais PPO est
+  sensible à la graine (Sharpe 4,02 / 4,90 / 6,08) et v1 reste le plus régulier. Toutes les politiques qui
+  gèrent leur stock restent robustes sur marchés variés.
+
 ## 11. Ce que les tâches restantes doivent en tenir compte
 
 - **P0-05 (mdp.md)** : reprendre D1 à D9 tels quels.
@@ -188,12 +220,17 @@ v1 et v2 sont saisis dans le registre du site. **v2 ne bat pas v1** (explication
 - **P2-03** : `scripts/compare.py` peut lire tous les `models/*/metrics.json` ; format section 8.
 - **P2-04 (plot_episode)** : tout ce qu'il faut est dans `info` (section 7).
 - **P3-03 (stress)** : scénarios via les paramètres du simulateur : `fee=0.0002`, `sigma×2`, `k` ou `A` réduits.
-  Politiques à passer : v1 (`QTablePolicy.load("models/v1/q_table.npy")`), v2 (`dqn.load("models/v2/model.zip")`).
-- **P3-02 (v3 PPO, fil B)** : repartira du même protocole que v2 (3 graines, choix sur validation, récompense × 1 000).
-- **P4-02 (carte de politique)** : `dqn.policy_grid(model)` donne déjà l'action sur une grille stock × temps restant.
+  Politiques à passer : v1 (`QTablePolicy.load("models/v1/q_table.npy")`), v2 (`dqn.load("models/v2/model.zip")`),
+  v3 (`ppo.load("models/v3/model.zip")`), v3b (`ppo.load("models/v3b/model.zip")` avec `continuous_actions=True`).
+  Hors échantillon : la deuxième journée réelle doit passer par le simulateur de rejeu (P1-02).
+- **P4-01 (tableau final)** : lire `models/*/metrics.json` et `models/*/seeds_summary.json` (moyenne ± écart
+  entre graines) ; montrer aussi `models/v3/robustesse.png`.
+- **P4-02 (carte de politique de v3)** : déjà faite, `models/v3/policy_map.png` ; `dqn.policy_grid(model)` marche
+  aussi pour un modèle PPO discret. À comparer à la logique du prix de réservation.
 
 ## 12. Points ouverts
 
 - Simulateur réel (P1-02) et calibration (P1-01) pas encore livrés : tous les chiffres viennent de `stub.py`.
 - Le bit de volatilité de v1 est inutile tant que σ est constant dans le simulateur.
-- Comparaison v1 / v2 contre v0 impossible tant que P2-01 n'est pas livré.
+- Comparaison v1 / v2 / v3 contre v0 impossible tant que P2-01 n'est pas livré.
+- v3b n'a qu'une graine et sa courbe monte encore : plus de pas ou 3 graines si le temps le permet.

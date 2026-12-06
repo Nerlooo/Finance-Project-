@@ -1,0 +1,40 @@
+{
+  "name": "v3 PPO, graine 1",
+  "n_episodes": 100,
+  "seeds": {
+    "first": 10000,
+    "last": 10099,
+    "count": 100
+  },
+  "env": {
+    "T": 1000,
+    "q_max": 0.02,
+    "phi": 5.0
+  },
+  "units": {
+    "pnl": "USDT",
+    "q": "BTC",
+    "sharpe": "par séance, non annualisé"
+  },
+  "bootstrap": {
+    "seed": 0,
+    "n_boot": 10000,
+    "level": 0.95
+  },
+  "pnl_mean": 0.597692,
+  "pnl_std": 0.126728,
+  "pnl_ci95": [
+    0.572485,
+    0.622674
+  ],
+  "sharpe_mean": 4.904731,
+  "sharpe_std": 1.154683,
+  "q_abs_max_mean": 0.01038,
+  "q_abs_max_worst": 0.018,
+  "q_abs_mean": 0.003111,
+  "trades_mean": 526.4,
+  "fill_rate": 0.263211,
+  "max_drawdown_mean": 0.068975,
+  "max_drawdown_worst": 0.183289,
+  "reward_mean": 0.521275
+}

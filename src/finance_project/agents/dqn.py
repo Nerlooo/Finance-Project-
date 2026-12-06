@@ -71,26 +71,34 @@ class ValidationCallback(BaseCallback):
     si best_path est donné, sauvegarde le meilleur modèle selon la validation (jamais selon le test).
     Raison : le DQN atteint son meilleur niveau puis se dégrade (bruit de la récompense)."""
 
-    def __init__(self, cfg: DQNConfig, best_path: Path | str | None = None):
+    def __init__(self, cfg, best_path: Path | str | None = None, val_env_kwargs: dict | None = None,
+                 select_on: str = "reward_mean"):
         super().__init__()
         self.cfg, self.best_path = cfg, best_path
+        self.val_env_kwargs = val_env_kwargs or {}   # ex. marchés variés pour v3
+        self.select_on = select_on
         self.steps, self.rewards, self.pnl = [], [], []
         self.best_reward, self.best_step = -np.inf, None
 
     def _on_step(self) -> bool:
         if self.num_timesteps % self.cfg.val_every == 0:
-            m = evaluate(self.model, MarketMakingEnv(), self.cfg.val_seeds)
-            self.steps.append(self.num_timesteps)
-            self.rewards.append(m["reward_mean"])
-            self.pnl.append(m["pnl_mean"])
-            self.logger.record("validation/reward", m["reward_mean"])
-            self.logger.record("validation/pnl", m["pnl_mean"])
-            self.logger.record("validation/q_abs_mean", m["q_abs_mean"])
-            if m["reward_mean"] > self.best_reward:
-                self.best_reward, self.best_step = m["reward_mean"], self.num_timesteps
-                if self.best_path is not None:
-                    self.model.save(self.best_path)
+            self.validate(self.num_timesteps)
         return True
+
+    def validate(self, step: int) -> None:
+        """Évalue la politique gloutonne actuelle et garde le meilleur point."""
+        m = evaluate(self.model, MarketMakingEnv(**self.val_env_kwargs), self.cfg.val_seeds)
+        self.steps.append(step)
+        self.rewards.append(m["reward_mean"])
+        self.pnl.append(m["pnl_mean"])
+        self.logger.record("validation/reward", m["reward_mean"])
+        self.logger.record("validation/pnl", m["pnl_mean"])
+        self.logger.record("validation/q_abs_mean", m["q_abs_mean"])
+        self.logger.record("validation/sharpe", m["sharpe_mean"])
+        if m[self.select_on] > self.best_reward:
+            self.best_reward, self.best_step = m[self.select_on], step
+            if self.best_path is not None:
+                self.model.save(self.best_path)
 
 
 def lr_schedule(cfg: DQNConfig):

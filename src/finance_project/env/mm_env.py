@@ -20,6 +20,13 @@ selon le MDP de docs/mdp.md (P0-05).
         V = cash + q * mid. Les frais sont déjà retirés du cash par le
         simulateur : ils sont donc inclus dans ΔV (ne pas les soustraire deux fois).
 
+    Marchés variés (P3-02) : randomize={"sigma": (lo, hi), "k": (lo, hi)} tire ces paramètres
+        (log-uniforme) à chaque reset, avec le générateur de l'épisode : reproductible par graine.
+        La volatilité de l'état est normalisée par sigma_ref (σ du simulateur à la création), fixe.
+
+    Actions continues (v3b) : continuous_actions=True -> Box(-1, 1, (2,)), niveau = 2 + a dans [1, 3]
+        (décalage = niveau × tick) ; pas d'action « ne pas coter ».
+
     info (utilisé par evaluate(), P1-04) : pnl, q, n_trades, mid, cash, t, fees,
         bid_blocked / ask_blocked (côté retiré par la limite ce pas).
 
@@ -65,18 +72,31 @@ class MarketMakingEnv(gym.Env):
         phi: float = 5.0,           # USDT / BTC^2 / pas, aversion au stock (réglé en P3-02)
         vol_window: int = 30,       # pas pour la volatilité récente
         trend_window: int = 10,     # pas pour la tendance courte
+        randomize: dict | None = None,   # P3-02 : {"sigma": (min, max), "k": (min, max)}, tirés à chaque épisode
+        continuous_actions: bool = False,  # P3-02 (v3b) : Box(-1, 1, (2,)) -> niveaux bid/ask continus dans [1, 3]
     ):
         super().__init__()
         self.sim = sim if sim is not None else StubMarketSim()
         self.T, self.q_max, self.phi = T, q_max, phi
         self.vol_window, self.trend_window = vol_window, trend_window
+        self.randomize = dict(randomize) if randomize else None
+        self.continuous_actions = continuous_actions
+        # Volatilité de référence FIXE pour normaliser l'état : si σ change d'un épisode à l'autre,
+        # l'agent doit voir que le marché est plus ou moins agité (sinon vol_rel resterait ≈ 0).
+        self.sigma_ref = float(self.sim.sigma)
 
-        self.action_space = spaces.Discrete(len(ACTIONS))
+        if continuous_actions:
+            self.action_space = spaces.Box(-1.0, 1.0, shape=(2,), dtype=np.float32)
+        else:
+            self.action_space = spaces.Discrete(len(ACTIONS))
         self.observation_space = spaces.Box(-1.0, 1.0, shape=(len(OBS_NAMES),), dtype=np.float32)
 
     # ------------------------------------------------------------------
     def reset(self, *, seed: int | None = None, options: dict | None = None):
         super().reset(seed=seed)          # initialise self.np_random avec la graine
+        if self.randomize:                # marché tiré au hasard (log-uniforme), reproductible par graine
+            for name, (lo, hi) in self.randomize.items():
+                setattr(self.sim, name, float(np.exp(self.np_random.uniform(np.log(lo), np.log(hi)))))
         self.sim.reset(self.np_random)    # le simulateur tire ses aléas du même générateur
         self.t = 0
         self.n_trades = 0
@@ -85,7 +105,11 @@ class MarketMakingEnv(gym.Env):
         return self._obs(), self._info(fills=None)
 
     def step(self, action):
-        bid_ticks, ask_ticks = ACTIONS[int(action)]
+        if self.continuous_actions:
+            a = np.clip(np.asarray(action, dtype=np.float64).reshape(2), -1.0, 1.0)
+            bid_ticks, ask_ticks = 2.0 + float(a[0]), 2.0 + float(a[1])
+        else:
+            bid_ticks, ask_ticks = ACTIONS[int(action)]
         # limite d'inventaire : on retire le côté qui ferait dépasser |q| > q_max
         size, eps = self.sim.size, 1e-12
         bid_blocked = bid_ticks is not None and self.sim.q + size > self.q_max + eps
@@ -115,7 +139,7 @@ class MarketMakingEnv(gym.Env):
     def _obs(self) -> np.ndarray:
         s = self.sim
         mids = np.fromiter(self.mids, dtype=np.float64)
-        sig_step = s.sigma * math.sqrt(s.dt)
+        sig_step = self.sigma_ref * math.sqrt(s.dt)
 
         if len(mids) > 2:
             rets = np.diff(mids[-(self.vol_window + 1):])
@@ -139,7 +163,8 @@ class MarketMakingEnv(gym.Env):
 
     def _info(self, fills, **extra) -> dict:
         s = self.sim
-        info = dict(t=self.t, mid=s.mid, q=s.q, cash=s.cash, pnl=s.value, n_trades=self.n_trades)
+        info = dict(t=self.t, mid=s.mid, q=s.q, cash=s.cash, pnl=s.value, n_trades=self.n_trades,
+                    sigma=s.sigma, k=s.k)
         if fills:
             info.update(fills)
         info.update(extra)

@@ -72,11 +72,14 @@ class RandomPolicy:
         return int(self.rng.integers(self.n))
 
 
-def _act(policy, obs) -> int:
+def _act(policy, obs):
+    """Action discrète (int) ou continue (tableau, v3b)."""
     if hasattr(policy, "predict"):  # modèle Stable-Baselines3
         action, _ = policy.predict(obs, deterministic=True)
-        return int(action)
-    return int(policy(obs))
+    else:
+        action = policy(obs)
+    action = np.asarray(action)
+    return action.astype(np.float32) if action.size > 1 else int(action)
 
 
 # ----------------------------------------------------------------------------- épisode

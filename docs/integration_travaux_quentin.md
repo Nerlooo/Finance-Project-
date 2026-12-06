@@ -5,7 +5,7 @@ Pour chaque livrable : ce qu'il faut vérifier, puis ce qu'il faut refaire dans 
 (fil B : environnement, évaluation commune, agents). Les décisions D1 à D9 sont celles de
 `docs/etat_du_projet.md`, section 3.
 
-**État au 5 décembre 2026 (après v2) :** aucun livrable de Quentin dans le dépôt. Tout tourne sur `sim/stub.py`.
+**État au 6 décembre 2026 (après v3) :** aucun livrable de Quentin dans le dépôt. Tout tourne sur `sim/stub.py`.
 
 ---
 
@@ -99,9 +99,14 @@ Tous les chiffres actuels viennent de `stub.py`. Une fois `MarketSim` branché :
       puis `report`. Regarder si v2 bat maintenant v1 : avec une journée réelle, déséquilibre et tendance
       peuvent devenir informatifs. Mettre à jour `models/v2/notes.md` (section « Lecture »).
       Si les courbes restent instables : lr 1e-4, réseau cible tous les 5 000 pas.
-- [ ] Registre du site : modifier les lignes v1 et v2 avec les nouveaux chiffres.
-- [ ] Étiquettes Git : `v1` et `v2` désignent les versions sur simulateur provisoire. Pour les versions
-      calibrées, créer `v1-calibre` et `v2-calibre` (ne pas déplacer les étiquettes déjà poussées).
+- [ ] v3 et v3b : `scripts/train_v3.py` dans l'ordre `sweep --phi 2/5/10`, `train --seed 1/2`, `v3b`, `report`
+      (~20 min sur 2 cœurs). Vérifier que les plages de randomisation (`ppo.RANDOMIZE`) encadrent les σ et k
+      calibrés : centrées sur les valeurs de `market.yaml`, de ÷2 à ×2 pour σ ; 1/k dans la grille pour k.
+      Si `MarketSim` rejoue une journée réelle, la randomisation de σ et k peut ne pas s'appliquer :
+      garder alors le simulateur brownien calibré pour l'entraînement de v3 et la journée réelle pour le test.
+- [ ] Registre du site : modifier les lignes v1, v2, v3 et v3b avec les nouveaux chiffres.
+- [ ] Étiquettes Git : `v1`, `v2`, `v3`, `v3b` désignent les versions sur simulateur provisoire. Pour les versions
+      calibrées, ajouter le suffixe `-calibre` (ne pas déplacer les étiquettes déjà poussées).
 - [ ] Mettre à jour les chiffres de `docs/p1-03_relecture.md`, `docs/p1-04_relecture.md`
       et `docs/etat_du_projet.md` (section 9).
 
@@ -126,7 +131,8 @@ Tous les chiffres actuels viennent de `stub.py`. Une fois `MarketSim` branché :
 
 ## 7. P2-04 — `plot_episode` (animation)
 
-- [ ] Pour l'appliquer à v1 : `QTablePolicy.load("models/v1/q_table.npy")` ; à v2 : `dqn.load("models/v2/model.zip")`.
+- [ ] Pour l'appliquer à v1 : `QTablePolicy.load("models/v1/q_table.npy")` ; à v2 : `dqn.load("models/v2/model.zip")` ;
+      à v3 : `ppo.load("models/v3/model.zip")`. La démo finale (P4-01) est v0 contre v3.
 - [ ] Clés disponibles dans `info` : `t, mid, q, cash, pnl, n_trades, bid_fill, ask_fill, bid, ask,
       bid_blocked, ask_blocked` ; prix cotés = mid − bid·tick et mid + ask·tick.
 
@@ -134,12 +140,12 @@ Tous les chiffres actuels viennent de `stub.py`. Une fois `MarketSim` branché :
 
 - [ ] Les scénarios passent par les paramètres du simulateur (`fee=0.0002`, `sigma×2`, `k` ou `A` réduits),
       pas par des changements dans `mm_env.py`.
-- [ ] v1 et v2 évalués dans tous les scénarios avec `evaluate()` et les mêmes graines de test.
+- [ ] v1, v2, v3 et v3b évalués dans tous les scénarios avec `evaluate()` et les mêmes graines de test.
 
 ---
 
 ## Fichiers du fil B touchés par ces intégrations
 
-`src/finance_project/env/mm_env.py` · `src/finance_project/agents/qlearning.py` · `src/finance_project/agents/dqn.py` ·
-`scripts/train_v1.py` · `scripts/train_v2.py` ·
-`tests/test_env.py` · `models/v1/*` · `models/v2/*` · `models/aleatoire/*` · `docs/etat_du_projet.md`
+`src/finance_project/env/mm_env.py` · `src/finance_project/agents/qlearning.py` · `src/finance_project/agents/dqn.py` · `src/finance_project/agents/ppo.py` ·
+`scripts/train_v1.py` · `scripts/train_v2.py` · `scripts/train_v3.py` ·
+`tests/test_env.py` · `models/v1/*` · `models/v2/*` · `models/v3/*` · `models/v3b/*` · `models/aleatoire/*` · `docs/etat_du_projet.md`
