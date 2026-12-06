@@ -3,7 +3,7 @@
 Document de référence pour reprendre le travail : ce qui existe dans le dépôt, les choix arrêtés
 et ce que chaque tâche restante doit respecter. Mis à jour à chaque modification.
 
-**Dernière mise à jour :** 6 décembre 2026, après la session réelle PEPEUSDT (file d'attente).
+**Dernière mise à jour :** 6 décembre 2026, après v5 (teneur de marché de microstructure, par événements).
 **Membres :** A = Quentin (marché et évaluation), B = Lorenzo (agent et entraînement).
 
 ---
@@ -31,6 +31,7 @@ docs/p1-03_relecture.md                relecture P1-03 (env)
 docs/p1-04_relecture.md                relecture P1-04 (évaluation)
 src/finance_project/sim/stub.py        simulateur PROVISOIRE (à remplacer par sim/market.py, P1-02)
 src/finance_project/sim/adverse.py     v4 : sélection adverse + flux d'ordres informatif (hérite de stub)
+src/finance_project/live/micro.py      v5 : teneur de marché de microstructure, par événements, latence
 src/finance_project/env/mm_env.py      MarketMakingEnv (Gymnasium)            — P1-03 ✔
 src/finance_project/eval/evaluate.py   evaluate() commune à toutes les versions — P1-04 ✔
 src/finance_project/agents/qlearning.py  bot v1 Q-learning                    — P2-02 ✔
@@ -46,10 +47,13 @@ scripts/fake_binance.py                faux flux au format Binance, pour tester 
 scripts/analyse_session.py             rejoue 6 bots sur une session réelle et décompose leur PnL (sélection adverse)
 scripts/train_v4.py                    v4 : `train --seed`, `select`, `eval --policy --cond` (parallélisable), `report`
 scripts/choisir_actif.py               classe les paires USDT de Binance (tick, écart, volume) pour la tenue de marché
+scripts/scan_marche.py                 mesure en direct (3 min) file, volume au meilleur prix, exécutions/min, signal, gain net
+scripts/bot_micro.py                   v5 : `live` (comptant ou futures, exécutions affichées), `replay`, `figure`
+sessions_v5/                           sessions v5 enregistrées événement par événement
 sessions/20261206-162923_v3/           session réelle de 10 min (v3) + analyse.md, analyse.png, notes.md
 sessions/20261206-185921_v4_PEPEUSDT/  session réelle PEPE (v4) : 0 exécution, file d'attente ; notes.md
 sessions/                              sessions en direct enregistrées (sessions_test/ : hors Git)
-tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py, test_adverse.py   55 tests
+tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py, test_adverse.py, test_micro.py   63 tests
 models/aleatoire/                      politique aléatoire (contrôle)
 models/v1/                             bot v1 (étiquette Git v1) ; seeds_summary.json = v1 sur 3 graines
 models/v2/                             bot v2 (étiquette Git v2) ; seed0/ seed1/ seed2/ + version retenue à la racine
@@ -78,6 +82,9 @@ figures/p1-03_politique_aleatoire.png
 | D13 | **Simulateur avec sélection adverse** (v4, `sim/adverse.py`) : flux AR(1) ρ = 0,8 visible dans l'état, prix qui dérive dans le sens du flux (β = 0,4), exécution par traversée du chemin intra-seconde (10 sous-pas) + flux innocent A_u = 0,5 | session réelle : en simulation une exécution rapportait +1,03 USDT/BTC, en réel −0,3 à −2,3 ; déséquilibre réel → prix à 1 s : corrélation +0,24 |
 | D14 | **Mode direct multi-actifs** : `--symbol`, tick lu chez Binance, taille en USDT (`--notional`, 50 par défaut), q_max = 20 × taille, règle d'exécution **`file`** par défaut hors BTC (on se place derrière la quantité affichée au meilleur prix ; exécuté quand le volume échangé à notre prix l'a dépassée ; place conservée si le prix ne change pas ; annulations ignorées), plancher de σ = ½ tick | actifs « grand tick » : écart bloqué à un tick, la file d'attente décide des exécutions ; « touche » serait trop optimiste, « traverse » trop pessimiste (exécuté seulement quand tout le niveau est mangé, donc toujours au pire moment) |
 | D15 | **Annulations dans la file** (`queue_cancels`, par défaut hors BTC pour les nouvelles sessions) : la baisse de la quantité affichée non expliquée par les transactions fait avancer notre place au prorata de notre position (modèle probabiliste linéaire, comme le ProbQueueModel de hftbacktest) | session PEPE : sans annulations, la file (~114 000 USDT) ne se vidait jamais ; ignorer les annulations est trop pessimiste |
+| D16 | **v5 : stratégie de microstructure par événements** (pas d'apprentissage) : se place au meilleur prix et garde sa place ; retire un côté quand le déséquilibre des files I = q_bid/(q_bid+q_ask) passe sous 0,25 (achat) ou au-dessus de 0,75 (vente), le remet au-delà de 0,35 / 0,65 (hystérésis) ; seuils durcis au-delà de 3 ordres de stock, plafond 10 ordres ; améliore d'un tick si l'écart ≥ 2 ticks et couvre les frais | littérature : déséquilibre des files = prédicteur du prochain tick (Gould & Bonart), microprice (Stoikov), OFI (Cont, Kukanov, Stoikov) ; sessions réelles : décider à la seconde fait perdre la file (PEPE) et expose à la sélection adverse (BTC) |
+| D17 | **Latence simulée** (`latency_ms`, 100 par défaut) : un ordre n'entre dans la file qu'après la latence ; un ordre annulé reste exécutable pendant la latence | depuis Paris, les ordres mettent de l'ordre de 100 ms à atteindre Binance ; sans latence, la simulation serait trop optimiste |
+| D18 | **Frais réels par marché** : comptant 0,1 % par ordre (utilisateur standard), contrats à terme USDⓈ-M 0,02 % (maker) | v5 doit gagner après frais ; seuls les marchés où l'écart dépasse 2 × frais peuvent l'être |
 | D12 | **Actions continues** (v3b) : `continuous_actions=True` → `Box(-1, 1, (2,))`, niveau = 2 + a ∈ [1, 3], pas d'action « ne pas coter » | P3-02 |
 
 ## 4. Contrat du simulateur (pour P1-02, `src/finance_project/sim/market.py`)
@@ -277,6 +284,19 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
   l'écart est réel mais réservé aux premiers de la file. Un bot qui décide chaque seconde ne gagne ni l'un
   ni l'autre ; les deux sessions montrent ce qu'il faudrait (vitesse, priorité, signal de file). Les frais maker à 0 (D6) existent :
   Binance.US les applique sur toutes ses paires au comptant depuis avril 2026.
+
+## 10 septies. Bot v5 — teneur de marché de microstructure (après les sessions réelles)
+
+- `src/finance_project/live/micro.py` (`MicroTrader`) : réagit à chaque mise à jour du meilleur prix et à chaque
+  transaction ; file d'attente avec annulations (D15) et latence (D17) ; frais (D18). Stratégie D16.
+- Choix du marché : `scripts/scan_marche.py` écoute 11 paires au comptant et 9 contrats à terme pendant 3 min et
+  classe par exécutions/min × gain net après frais. Les contrats à terme (0,02 % de frais maker) sont a priori
+  plus favorables que le comptant (0,1 %).
+- `scripts/bot_micro.py live --symbol X [--market futures] --plot` : chaque exécution s'affiche à la milliseconde
+  (sens, prix, attente dans la file, stock, PnL) ; session dans `sessions_v5/` ; `replay` identique hors connexion,
+  avec possibilité de changer frais et latence pour tester la robustesse.
+- Limite connue : un rejeu des sessions enregistrées à la seconde ne permet pas de juger v5 (ses ordres y restent
+  figés une seconde) ; seules les sessions par événements comptent.
 
 ## 11. Ce que les tâches restantes doivent en tenir compte
 
