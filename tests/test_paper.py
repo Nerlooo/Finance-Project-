@@ -106,3 +106,12 @@ def test_rejeu_identique(tmp_path):
     assert (tmp_path / "s" / "bot.csv").read_text() == (tmp_path / "r.csv").read_text()
     assert again.rows[-1]["pnl"] == live.rows[-1]["pnl"]
     assert json.loads((tmp_path / "s" / "meta.json").read_text())["policy"] == "test"
+
+
+def test_tls_verifie_avec_les_certificats_du_systeme():
+    import ssl
+
+    from finance_project.live.paper import ssl_context
+    c = ssl_context()
+    assert type(c).__module__.startswith("truststore")      # magasin de certificats du système
+    assert c.verify_mode == ssl.CERT_REQUIRED and c.check_hostname  # vérification jamais désactivée

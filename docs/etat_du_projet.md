@@ -43,7 +43,7 @@ scripts/train_v3.py                    v3 : `sweep --phi` (2, 5, 10), `train --s
 scripts/paper_live.py                  `live` (Binance, argent fictif), `replay` (hors connexion), `figure`
 scripts/fake_binance.py                faux flux au format Binance, pour tester sans connexion (marché simulé)
 sessions/                              sessions en direct enregistrées (sessions_test/ : hors Git)
-tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py   42 tests
+tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py   43 tests
 models/aleatoire/                      politique aléatoire (contrôle)
 models/v1/                             bot v1 (étiquette Git v1) ; seeds_summary.json = v1 sur 3 graines
 models/v2/                             bot v2 (étiquette Git v2) ; seed0/ seed1/ seed2/ + version retenue à la racine
@@ -211,7 +211,8 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
 
 - `uv run python scripts/paper_live.py live [--plot] [--policy v3]` : flux public Binance
   (`btcusdt@bookTicker` + `btcusdt@aggTrade`, sans clé, sans compte, **aucun ordre envoyé**), 10 000 USDT fictifs.
-  Dépendance ajoutée : `websockets` (pyproject + uv.lock).
+  Dépendances ajoutées : `websockets`, et `truststore` pour que Python utilise les certificats du système
+  (sur macOS, le Python de uv ne les lit pas : `SSLCertVerificationError`). La vérification TLS reste active.
 - Une seconde = un pas, comme à l'entraînement. L'état est construit exactement comme dans `MarketMakingEnv`
   (test `test_etat_identique_a_l_environnement`) ; le déséquilibre vient des quantités au meilleur prix.
 - **Exécution simulée** : le bid affiché pendant une seconde est exécuté si une transaction réelle

@@ -256,6 +256,18 @@ def replay(folder: Path, policy, continuous: bool, cfg: PaperConfig | None = Non
 
 
 # ------------------------------------------------------------------ direct (websocket Binance)
+def ssl_context():
+    """Contexte TLS qui utilise le magasin de certificats du SYSTÈME (trousseau macOS, Windows, Linux).
+    Le Python installé par uv ne lit pas les certificats de macOS : sans cela, la connexion à Binance échoue
+    avec SSLCertVerificationError. La vérification du certificat reste active (jamais désactivée)."""
+    import ssl
+    try:
+        import truststore
+        return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    except ImportError:
+        return ssl.create_default_context()
+
+
 async def run_live(policy, continuous: bool, cfg: PaperConfig, folder: Path, meta: dict, urls=URLS, on_row=None):
     """Se connecte au flux public, agit chaque seconde, enregistre la session. Reconnexion automatique."""
     import asyncio
@@ -281,13 +293,15 @@ async def run_live(policy, continuous: bool, cfg: PaperConfig, folder: Path, met
         while not state["stop"]:
             url = urls[k % len(urls)]
             try:
-                async with websockets.connect(url, ping_interval=20, open_timeout=10) as ws:
+                extra = {"ssl": ssl_context()} if url.startswith("wss://") else {}
+                async with websockets.connect(url, ping_interval=20, open_timeout=10, **extra) as ws:
                     async for msg in ws:
                         handle(msg)
                         if state["stop"]:
                             return
             except Exception as e:  # coupure réseau : on réessaie (autre adresse au besoin)
-                print(f"[flux] connexion perdue ou refusée ({type(e).__name__}) ; nouvelle tentative…")
+                print(f"[flux] {url.split('/')[2]} : connexion perdue ou refusée ({type(e).__name__}: "
+                      f"{str(e)[:160]}) ; nouvelle tentative…")
                 k += 1
                 await asyncio.sleep(2)
 
