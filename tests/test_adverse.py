@@ -20,7 +20,7 @@ def run(sim, action, seeds=range(5), T=400):
                 gains.append(env.sim.mid - (m0 - i["bid"] * t))
             if i["ask_fill"]:
                 gains.append((m0 + i["ask"] * t) - env.sim.mid)
-    return np.mean(gains), np.corrcoef(imb, moves)[0, 1]
+    return (np.mean(gains) if gains else 0.0), np.corrcoef(imb, moves)[0, 1]
 
 
 def test_contrat_et_check_env():

@@ -151,3 +151,41 @@ def test_classement_des_actifs():
     r = rank(info, tickers, books, min_volume=20e6)
     assert [x["symbol"] for x in r if x["liquide"]] == ["PEPEUSDT", "BTCUSDT"]   # stable exclue, RARE trop peu liquide
     assert round(r[0]["spread_bps"], 1) == 12.5 and r[1]["spread_bps"] < 0.01
+
+
+def test_file_d_attente_au_meilleur_prix():
+    """Règle « file » : derrière 5 unités au meilleur bid, exécuté quand plus de 5 unités s'y sont échangées."""
+    cfg = PaperConfig(duration_s=50, warmup_s=3, fill_rule="file", exchange_tick=1.0, size=1.0, q_max=20.0)
+    tr = PaperTrader(lambda o: 0, cfg)                     # action 0 : niveau 1 de chaque côté
+    b = {"bid": 99.0, "bid_qty": 5.0, "ask": 100.0, "ask_qty": 5.0}   # écart = 1 tick ; mid 99,5
+    for _ in range(3):
+        tr.step(b, [])
+    tr.sigma = 0.2                                          # unité 0,1 : les cotations tombent sur 99 / 100
+    tr.step(b, [])
+    assert tr.quotes == (99.0, 100.0) and tr.queue == [5.0, 5.0]
+    v = lambda px, q: {"ts_ms": 0, "price": px, "qty": q, "buyer_maker": True}
+    row = tr.step(b, [v(99.0, 3.0)])                        # 3 échangés à notre prix : encore 2 devant
+    assert not row["bid_fill"] and tr.queue[0] == 2.0       # même prix : on garde sa place
+    row = tr.step(b, [v(99.0, 2.5)])                        # 2,5 de plus : notre tour est passé
+    assert row["bid_fill"]
+
+
+def test_file_traversee_et_amelioration():
+    cfg = PaperConfig(duration_s=50, warmup_s=0, fill_rule="file", exchange_tick=1.0, size=1.0, q_max=20.0)
+    tr = PaperTrader(lambda o: 0, cfg)
+    tr.sigma = 0.2
+    tr.quotes, tr.queue = (99.0, None), [None, None]        # derrière le meilleur prix
+    assert tr._queue_fills([{"ts_ms": 0, "price": 99.0, "qty": 100, "buyer_maker": True}]) == (False, False)
+    tr.queue = [None, None]
+    assert tr._queue_fills([{"ts_ms": 0, "price": 98.0, "qty": 0.1, "buyer_maker": True}])[0]   # traversée
+    tr.quotes = (None, None)
+    tr._update_queue(100.0, None, {"bid": 99.0, "bid_qty": 7, "ask": 101.0, "ask_qty": 7})
+    assert tr.queue[0] == 0.0                               # meilleur prix amélioré : personne devant
+
+
+def test_prix_minuscules_enregistres():
+    cfg = PaperConfig(duration_s=10, warmup_s=0, exchange_tick=1e-8)
+    tr = PaperTrader(lambda o: 9, cfg)
+    tr.sigma = 1e-8
+    row = tr.step({"bid": 3.57e-06, "bid_qty": 1e9, "ask": 3.58e-06, "ask_qty": 1e9}, [])
+    assert row["mid"] == 3.575e-06

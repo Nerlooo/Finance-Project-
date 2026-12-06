@@ -48,7 +48,7 @@ scripts/train_v4.py                    v4 : `train --seed`, `select`, `eval --po
 scripts/choisir_actif.py               classe les paires USDT de Binance (tick, écart, volume) pour la tenue de marché
 sessions/20261206-162923_v3/           session réelle de 10 min (v3) + analyse.md, analyse.png, notes.md
 sessions/                              sessions en direct enregistrées (sessions_test/ : hors Git)
-tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py, test_adverse.py   51 tests
+tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py, test_adverse.py   54 tests
 models/aleatoire/                      politique aléatoire (contrôle)
 models/v1/                             bot v1 (étiquette Git v1) ; seeds_summary.json = v1 sur 3 graines
 models/v2/                             bot v2 (étiquette Git v2) ; seed0/ seed1/ seed2/ + version retenue à la racine
@@ -75,7 +75,7 @@ figures/p1-03_politique_aleatoire.png
 | D10 | **Volatilité de l'état normalisée par `sigma_ref`** (σ du simulateur à la création, fixe), plus par le σ courant | avec des marchés variés (v3), σ change à chaque épisode : normaliser par le σ courant cacherait à l'agent que le marché est agité. Sans effet quand σ est fixe |
 | D11 | **Marchés variés** : `MarketMakingEnv(randomize={"sigma": (0.5, 2.0), "k": (0.6, 1.6)})`, tirage log-uniforme à chaque `reset`, avec le générateur de l'épisode (reproductible). σ et k sont renvoyés dans `info` | P3-02 ; plages : σ de ÷2 à ×2 ; k tel que 1/k reste dans la grille |
 | D13 | **Simulateur avec sélection adverse** (v4, `sim/adverse.py`) : flux AR(1) ρ = 0,8 visible dans l'état, prix qui dérive dans le sens du flux (β = 0,4), exécution par traversée du chemin intra-seconde (10 sous-pas) + flux innocent A_u = 0,5 | session réelle : en simulation une exécution rapportait +1,03 USDT/BTC, en réel −0,3 à −2,3 ; déséquilibre réel → prix à 1 s : corrélation +0,24 |
-| D14 | **Mode direct multi-actifs** : `--symbol`, tick lu chez Binance, taille en USDT (`--notional`, 50 par défaut), q_max = 20 × taille, règle d'exécution `traverse` (stricte) par défaut hors BTC | actifs « grand tick » : la file d'attente rend la règle « touche » trop optimiste |
+| D14 | **Mode direct multi-actifs** : `--symbol`, tick lu chez Binance, taille en USDT (`--notional`, 50 par défaut), q_max = 20 × taille, règle d'exécution **`file`** par défaut hors BTC (on se place derrière la quantité affichée au meilleur prix ; exécuté quand le volume échangé à notre prix l'a dépassée ; place conservée si le prix ne change pas ; annulations ignorées), plancher de σ = ½ tick | actifs « grand tick » : écart bloqué à un tick, la file d'attente décide des exécutions ; « touche » serait trop optimiste, « traverse » trop pessimiste (exécuté seulement quand tout le niveau est mangé, donc toujours au pire moment) |
 | D12 | **Actions continues** (v3b) : `continuous_actions=True` → `Box(-1, 1, (2,))`, niveau = 2 + a ∈ [1, 3], pas d'action « ne pas coter » | P3-02 |
 
 ## 4. Contrat du simulateur (pour P1-02, `src/finance_project/sim/market.py`)
@@ -261,7 +261,11 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
   concurrence des teneurs de marché les plus rapides. Les actifs « grand tick » (écart bloqué à un tick qui pèse
   lourd dans le prix) laissent un écart réel, mais la priorité dans la file d'attente compte.
 - `scripts/choisir_actif.py` classe les paires USDT liquides par écart relatif ; `paper_live.py live --symbol X`
-  lance une session (règle d'exécution stricte, ordres de 50 USDT). Les frais maker à 0 (D6) existent :
+  lance une session (file d'attente, ordres de 50 USDT).
+- **Classement réel du 6 décembre 2026 vers 17 h** (`docs/actifs_classement_20261206.csv`), paires ≥ 20 M USDT/24 h :
+  PEPEUSDT tick 28 bp, écart 28 bp (1 tick), 98 M ; ENAUSDT 10,7 bp ; ADAUSDT 7,7 bp ; ALGOUSDT 7,6 bp ;
+  NEARUSDT 3,3 bp (89 M) ; DOGEUSDT 2,0 bp ; SOLUSDT 1,6 bp (369 M) ; **BTCUSDT 0,002 bp** (2 316 M).
+  L'écart relatif de PEPE est ~14 000 fois celui de BTC. Les frais maker à 0 (D6) existent :
   Binance.US les applique sur toutes ses paires au comptant depuis avril 2026.
 
 ## 11. Ce que les tâches restantes doivent en tenir compte

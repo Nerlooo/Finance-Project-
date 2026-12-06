@@ -23,13 +23,18 @@ import numpy as np
 from finance_project.live.paper import PaperConfig, load_policy, replay, run_live, stream_urls
 
 
+def _p(x: float) -> str:
+    """Prix lisible : 2 décimales au-dessus de 1, sinon 4 chiffres significatifs (PEPE : 3.575e-06)."""
+    return f"{x:>10,.2f}" if abs(x) >= 1 else f"{x:>10.4g}"
+
+
 def fmt(row, book) -> str:
     def px(p, lvl):
         if p in (None, ""):
             return "      —      "
         lv = f"{float(lvl):.1f}" if isinstance(lvl, float) and not float(lvl).is_integer() else f"{int(float(lvl))}"
-        return f"{float(p):>10,.2f} ({lv})".replace(",", " ")
-    return (f"[{row['t']:>4}s] {row['phase']:<8} mid {row['mid']:>10,.2f} | achat {px(row['bid_px'], row['bid_level'])}"
+        return f"{_p(float(p))} ({lv})".replace(",", " ")
+    return (f"[{row['t']:>4}s] {row['phase']:<8} mid {_p(row['mid'])} | achat {px(row['bid_px'], row['bid_level'])}"
             f"  vente {px(row['ask_px'], row['ask_level'])} | stock {row['q']:+.6g} | PnL {row['pnl']:+8.3f} USDT"
             f" | {row['n_trades']} exécutions" + ("  ◀ achat exécuté" if row["bid_fill"] else "")
             + ("  ◀ vente exécutée" if row["ask_fill"] else "")).replace(",", " ")
@@ -144,8 +149,8 @@ def main():
     lv.add_argument("--symbol", default="BTCUSDT", help="paire Binance, ex. PEPEUSDT (voir scripts/choisir_actif.py)")
     lv.add_argument("--notional", type=float, default=None,
                     help="taille d'ordre en USDT (défaut : 0,001 BTC pour BTCUSDT, sinon 50 USDT)")
-    lv.add_argument("--fill", default=None, choices=["touche", "traverse"],
-                    help="règle d'exécution (défaut : touche pour BTCUSDT, traverse sinon)")
+    lv.add_argument("--fill", default=None, choices=["touche", "file", "traverse"],
+                    help="règle d'exécution (défaut : touche pour BTCUSDT, file d'attente sinon)")
     lv.add_argument("--out", default="sessions")
     rp = sub.add_parser("replay", help="rejouer une session enregistrée, hors connexion")
     rp.add_argument("folder")
@@ -162,9 +167,11 @@ def main():
         sym = a.symbol.upper()
         btc = sym == "BTCUSDT"
         tick = 0.01 if (btc or a.url) else exchange_tick(sym)
-        fill = a.fill or ("touche" if btc else "traverse")
+        fill = a.fill or ("touche" if btc else "file")
         notional = a.notional if a.notional else (None if btc else 50.0)
-        cfg = PaperConfig(duration_s=int(a.minutes * 60), warmup_s=a.warmup, fee=a.fee, exchange_tick=tick, fill_rule=fill)
+        extra = {} if btc else {"min_sigma": tick / 2}   # plancher de volatilité à l'échelle de l'actif
+        cfg = PaperConfig(duration_s=int(a.minutes * 60), warmup_s=a.warmup, fee=a.fee, exchange_tick=tick,
+                          fill_rule=fill, **extra)
         urls = [a.url] if a.url else stream_urls(sym)
         stamp = time.strftime('%Y%m%d-%H%M%S')
         folder = Path(a.out) / (f"{stamp}_{a.policy}" if btc else f"{stamp}_{a.policy}_{sym}")

@@ -62,9 +62,15 @@ class PaperConfig:
     trend_window: int = 10
     min_sigma: float = 0.05          # garde-fou si le marché est figé pendant la chauffe
     exchange_tick: float = EXCHANGE_TICK  # pas de cotation de la bourse pour l'actif
-    fill_rule: str = "touche"        # "touche" : exécuté si une transaction atteint notre prix ;
-                                     # "traverse" : seulement si elle passe STRICTEMENT au-delà (prudent :
-                                     # tient compte de la file d'attente, indispensable sur un actif grand tick)
+    fill_rule: str = "touche"        # "touche" : exécuté si une transaction atteint notre prix (BTC : nos
+                                     #   cotations sont loin du meilleur prix, il n'y a pas de file devant) ;
+                                     # "file" : file d'attente au meilleur prix (actifs « grand tick ») : en
+                                     #   rejoignant le meilleur prix, on se place derrière la quantité affichée ;
+                                     #   exécuté quand le volume échangé à notre prix a dépassé cette quantité,
+                                     #   ou si une transaction passe au-delà. On garde sa place si le prix ne change
+                                     #   pas d'une seconde à l'autre. Les annulations devant nous sont ignorées
+                                     #   (hypothèse prudente) ;
+                                     # "traverse" : seulement si une transaction passe strictement au-delà.
 
 
 class PaperTrader:
@@ -78,6 +84,7 @@ class PaperTrader:
         self.warm_mids: list[float] = []
         self.sigma = None                # σ mesuré à la fin de la chauffe (USDT/√s)
         self.quotes = (None, None)       # cotations affichées pendant la seconde en cours
+        self.queue = [None, None]        # règle « file » : quantité encore devant nous (bid, ask) ; None = derrière
         self.levels = (None, None)
         self.rows: list[dict] = []
         self.start_value = None
@@ -121,11 +128,14 @@ class PaperTrader:
 
         # 1) exécutions des cotations affichées depuis le début de la seconde
         bid_px, ask_px = self.quotes
-        strict = c.fill_rule == "traverse"
-        bid_fill = bid_px is not None and any(
-            tr["buyer_maker"] and (tr["price"] < bid_px if strict else tr["price"] <= bid_px) for tr in trades)
-        ask_fill = ask_px is not None and any(
-            (not tr["buyer_maker"]) and (tr["price"] > ask_px if strict else tr["price"] >= ask_px) for tr in trades)
+        if c.fill_rule == "file":
+            bid_fill, ask_fill = self._queue_fills(trades)
+        else:
+            strict = c.fill_rule == "traverse"
+            bid_fill = bid_px is not None and any(
+                tr["buyer_maker"] and (tr["price"] < bid_px if strict else tr["price"] <= bid_px) for tr in trades)
+            ask_fill = ask_px is not None and any(
+                (not tr["buyer_maker"]) and (tr["price"] > ask_px if strict else tr["price"] >= ask_px) for tr in trades)
         if bid_fill:
             self.cash -= bid_px * c.size * (1 + c.fee)
             self.q = round(self.q + c.size, 9)
@@ -157,12 +167,15 @@ class PaperTrader:
             unit, tk = c.grid_ratio * self.sigma, c.exchange_tick
             new_bid = None if b is None else math.floor((mid - b * unit) / tk) * tk
             new_ask = None if a is None else math.ceil((mid + a * unit) / tk) * tk
+            if c.fill_rule == "file":
+                self._update_queue(new_bid, new_ask, book)
             self.quotes, self.levels = (new_bid, new_ask), (b, a)
         else:
             self.quotes, self.levels = (None, None), (None, None)
 
         value = self.cash + self.q * mid
-        row = {"t": self.t, "mid": round(mid, 2), "phase": phase,
+        nd = 2 if c.exchange_tick >= 0.01 else int(round(-math.log10(c.exchange_tick))) + 1  # BTC : inchangé
+        row = {"t": self.t, "mid": round(mid, nd), "phase": phase,
                "action": "" if action is None else json.dumps(action),
                "bid_level": self.levels[0], "ask_level": self.levels[1],
                "bid_px": self.quotes[0], "ask_px": self.quotes[1],
@@ -174,6 +187,47 @@ class PaperTrader:
         self.rows.append(row)
         self.t += 1
         return row
+
+    # -------------------------------------------------------------- règle « file »
+    def _update_queue(self, new_bid, new_ask, book) -> None:
+        tk = self.cfg.exchange_tick
+        for i, (new, best, qty, better) in enumerate((
+                (new_bid, book["bid"], book["bid_qty"], lambda p, b: p > b + tk / 2),
+                (new_ask, book["ask"], book["ask_qty"], lambda p, b: p < b - tk / 2))):
+            old = self.quotes[i]
+            if new is None:
+                self.queue[i] = None
+            elif old is not None and abs(new - old) < tk / 2 and self.queue[i] is not None:
+                pass                                    # même prix : on garde sa place dans la file
+            elif abs(new - best) < tk / 2:
+                self.queue[i] = qty                     # on rejoint le meilleur prix, derrière tout le monde
+            elif better(new, best):
+                self.queue[i] = 0.0                     # on améliore le meilleur prix : seul à ce prix
+            else:
+                self.queue[i] = None                    # derrière le meilleur prix : il faudra le traverser
+
+    def _queue_fills(self, trades) -> tuple[bool, bool]:
+        tk, out = self.cfg.exchange_tick, [False, False]
+        for i, px in enumerate(self.quotes):
+            if px is None:
+                continue
+            sells = i == 0                              # notre bid est touché par des ventes (buyer_maker vrai)
+            for tr in trades:
+                if tr["buyer_maker"] != sells:
+                    continue
+                through = tr["price"] < px - tk / 2 if sells else tr["price"] > px + tk / 2
+                at = abs(tr["price"] - px) < tk / 2
+                if through:
+                    out[i] = True
+                    break
+                if at and self.queue[i] is not None:
+                    self.queue[i] -= tr["qty"]
+                    if self.queue[i] < 0:               # tout le volume devant nous est passé
+                        out[i] = True
+                        break
+            if out[i]:
+                self.queue[i] = None                    # exécuté : la prochaine cotation repart en fin de file
+        return out[0], out[1]
 
     @property
     def done(self) -> bool:
