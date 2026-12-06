@@ -3,7 +3,7 @@
 Document de référence pour reprendre le travail : ce qui existe dans le dépôt, les choix arrêtés
 et ce que chaque tâche restante doit respecter. Mis à jour à chaque modification.
 
-**Dernière mise à jour :** 6 décembre 2026, après v4 (sélection adverse) et le choix d'un autre actif.
+**Dernière mise à jour :** 6 décembre 2026, après la session réelle PEPEUSDT (file d'attente).
 **Membres :** A = Quentin (marché et évaluation), B = Lorenzo (agent et entraînement).
 
 ---
@@ -47,8 +47,9 @@ scripts/analyse_session.py             rejoue 6 bots sur une session réelle et 
 scripts/train_v4.py                    v4 : `train --seed`, `select`, `eval --policy --cond` (parallélisable), `report`
 scripts/choisir_actif.py               classe les paires USDT de Binance (tick, écart, volume) pour la tenue de marché
 sessions/20261206-162923_v3/           session réelle de 10 min (v3) + analyse.md, analyse.png, notes.md
+sessions/20261206-185921_v4_PEPEUSDT/  session réelle PEPE (v4) : 0 exécution, file d'attente ; notes.md
 sessions/                              sessions en direct enregistrées (sessions_test/ : hors Git)
-tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py, test_adverse.py   54 tests
+tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py, test_adverse.py   55 tests
 models/aleatoire/                      politique aléatoire (contrôle)
 models/v1/                             bot v1 (étiquette Git v1) ; seeds_summary.json = v1 sur 3 graines
 models/v2/                             bot v2 (étiquette Git v2) ; seed0/ seed1/ seed2/ + version retenue à la racine
@@ -76,6 +77,7 @@ figures/p1-03_politique_aleatoire.png
 | D11 | **Marchés variés** : `MarketMakingEnv(randomize={"sigma": (0.5, 2.0), "k": (0.6, 1.6)})`, tirage log-uniforme à chaque `reset`, avec le générateur de l'épisode (reproductible). σ et k sont renvoyés dans `info` | P3-02 ; plages : σ de ÷2 à ×2 ; k tel que 1/k reste dans la grille |
 | D13 | **Simulateur avec sélection adverse** (v4, `sim/adverse.py`) : flux AR(1) ρ = 0,8 visible dans l'état, prix qui dérive dans le sens du flux (β = 0,4), exécution par traversée du chemin intra-seconde (10 sous-pas) + flux innocent A_u = 0,5 | session réelle : en simulation une exécution rapportait +1,03 USDT/BTC, en réel −0,3 à −2,3 ; déséquilibre réel → prix à 1 s : corrélation +0,24 |
 | D14 | **Mode direct multi-actifs** : `--symbol`, tick lu chez Binance, taille en USDT (`--notional`, 50 par défaut), q_max = 20 × taille, règle d'exécution **`file`** par défaut hors BTC (on se place derrière la quantité affichée au meilleur prix ; exécuté quand le volume échangé à notre prix l'a dépassée ; place conservée si le prix ne change pas ; annulations ignorées), plancher de σ = ½ tick | actifs « grand tick » : écart bloqué à un tick, la file d'attente décide des exécutions ; « touche » serait trop optimiste, « traverse » trop pessimiste (exécuté seulement quand tout le niveau est mangé, donc toujours au pire moment) |
+| D15 | **Annulations dans la file** (`queue_cancels`, par défaut hors BTC pour les nouvelles sessions) : la baisse de la quantité affichée non expliquée par les transactions fait avancer notre place au prorata de notre position (modèle probabiliste linéaire, comme le ProbQueueModel de hftbacktest) | session PEPE : sans annulations, la file (~114 000 USDT) ne se vidait jamais ; ignorer les annulations est trop pessimiste |
 | D12 | **Actions continues** (v3b) : `continuous_actions=True` → `Box(-1, 1, (2,))`, niveau = 2 + a ∈ [1, 3], pas d'action « ne pas coter » | P3-02 |
 
 ## 4. Contrat du simulateur (pour P1-02, `src/finance_project/sim/market.py`)
@@ -265,7 +267,15 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
 - **Classement réel du 6 décembre 2026 vers 17 h** (`docs/actifs_classement_20261206.csv`), paires ≥ 20 M USDT/24 h :
   PEPEUSDT tick 28 bp, écart 28 bp (1 tick), 98 M ; ENAUSDT 10,7 bp ; ADAUSDT 7,7 bp ; ALGOUSDT 7,6 bp ;
   NEARUSDT 3,3 bp (89 M) ; DOGEUSDT 2,0 bp ; SOLUSDT 1,6 bp (369 M) ; **BTCUSDT 0,002 bp** (2 316 M).
-  L'écart relatif de PEPE est ~14 000 fois celui de BTC. Les frais maker à 0 (D6) existent :
+  L'écart relatif de PEPE est ~14 000 fois celui de BTC.
+- **Session réelle PEPE (v4, 18:59–19:10)** : 0 exécution. Écart toujours 1 tick ; file au meilleur prix
+  ≈ 114 000 USDT par côté pour un ordre de 50 USDT ; v4 alterne ses niveaux et perd sa place.
+  Rejeu avec annulations (D15) : 1 à 19 exécutions selon le bot, PnL de −1,4 à +0,3 USDT (bruit).
+  **Le déséquilibre des files annonce le sens du prochain mouvement dans 96 % des cas à 1 s** (92 % à 5 s) :
+  le signal existe, mais en profiter demande la priorité dans la file, donc la vitesse.
+- **Conclusion pour l'oral** : BTC (petit tick) → la sélection adverse mange l'écart ; PEPE (grand tick) →
+  l'écart est réel mais réservé aux premiers de la file. Un bot qui décide chaque seconde ne gagne ni l'un
+  ni l'autre ; les deux sessions montrent ce qu'il faudrait (vitesse, priorité, signal de file). Les frais maker à 0 (D6) existent :
   Binance.US les applique sur toutes ses paires au comptant depuis avril 2026.
 
 ## 11. Ce que les tâches restantes doivent en tenir compte

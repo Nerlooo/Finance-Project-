@@ -1,0 +1,25 @@
+{
+  "policy": "v4",
+  "symbol": "PEPEUSDT",
+  "source": "wss://stream.binance.com:9443/stream?streams=pepeusdt@bookTicker/pepeusdt@aggTrade",
+  "debut": "2026-12-06 18:59:21 CET",
+  "argent": "fictif, aucun ordre envoyé",
+  "config": {
+    "duration_s": 600,
+    "warmup_s": 60,
+    "capital": 10000.0,
+    "size": 14367800.0,
+    "q_max": 287356000.0,
+    "fee": 0.0,
+    "grid_ratio": 0.5,
+    "vol_window": 30,
+    "trend_window": 10,
+    "min_sigma": 5e-09,
+    "exchange_tick": 1e-08,
+    "fill_rule": "file"
+  },
+  "sigma_mesure": 5e-09,
+  "pnl_final": 0.0,
+  "executions": 0,
+  "fin": "2026-12-06 19:10:26 CET"
+}

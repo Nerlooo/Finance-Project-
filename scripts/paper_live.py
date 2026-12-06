@@ -169,7 +169,8 @@ def main():
         tick = 0.01 if (btc or a.url) else exchange_tick(sym)
         fill = a.fill or ("touche" if btc else "file")
         notional = a.notional if a.notional else (None if btc else 50.0)
-        extra = {} if btc else {"min_sigma": tick / 2}   # plancher de volatilité à l'échelle de l'actif
+        # hors BTC : plancher de volatilité à l'échelle de l'actif ; les annulations font avancer la file
+        extra = {} if btc else {"min_sigma": tick / 2, "queue_cancels": True}
         cfg = PaperConfig(duration_s=int(a.minutes * 60), warmup_s=a.warmup, fee=a.fee, exchange_tick=tick,
                           fill_rule=fill, **extra)
         urls = [a.url] if a.url else stream_urls(sym)

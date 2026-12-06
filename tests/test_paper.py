@@ -189,3 +189,19 @@ def test_prix_minuscules_enregistres():
     tr.sigma = 1e-8
     row = tr.step({"bid": 3.57e-06, "bid_qty": 1e9, "ask": 3.58e-06, "ask_qty": 1e9}, [])
     assert row["mid"] == 3.575e-06
+
+
+def test_annulations_font_avancer_la_file():
+    """10 devant nous sur un niveau de 20 ; 8 annulés sans transaction -> 4 annulés devant nous (prorata)."""
+    for cancels, attendu in ((False, 10.0), (True, 6.0)):
+        cfg = PaperConfig(duration_s=50, warmup_s=0, fill_rule="file", queue_cancels=cancels,
+                          exchange_tick=1.0, size=1.0, q_max=20.0)
+        tr = PaperTrader(lambda o: 0, cfg)
+        tr.sigma = 0.2
+        tr.quotes = (None, None)
+        tr._update_queue(99.0, None, {"bid": 99.0, "bid_qty": 20.0, "ask": 100.0, "ask_qty": 5.0})
+        tr.queue[0] = 10.0                               # 10 devant nous dans un niveau de 20
+        tr.quotes = (99.0, None)
+        tr._queue_fills([])                              # aucune transaction pendant la seconde
+        tr._update_queue(99.0, None, {"bid": 99.0, "bid_qty": 12.0, "ask": 100.0, "ask_qty": 5.0})
+        assert np.isclose(tr.queue[0], attendu)

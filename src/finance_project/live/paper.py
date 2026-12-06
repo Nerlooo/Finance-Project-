@@ -71,6 +71,10 @@ class PaperConfig:
                                      #   pas d'une seconde à l'autre. Les annulations devant nous sont ignorées
                                      #   (hypothèse prudente) ;
                                      # "traverse" : seulement si une transaction passe strictement au-delà.
+    queue_cancels: bool = False      # règle « file » : les ANNULATIONS au meilleur prix font aussi avancer notre
+                                     # place, au prorata de notre position (modèle probabiliste linéaire, comme
+                                     # le ProbQueueModel de hftbacktest). Annulations = baisse de la quantité
+                                     # affichée non expliquée par les transactions.
 
 
 class PaperTrader:
@@ -85,6 +89,8 @@ class PaperTrader:
         self.sigma = None                # σ mesuré à la fin de la chauffe (USDT/√s)
         self.quotes = (None, None)       # cotations affichées pendant la seconde en cours
         self.queue = [None, None]        # règle « file » : quantité encore devant nous (bid, ask) ; None = derrière
+        self.level_qty = [None, None]    # quantité totale affichée à notre prix au dernier top
+        self.traded = [0.0, 0.0]         # volume échangé à notre prix pendant la seconde écoulée
         self.levels = (None, None)
         self.rows: list[dict] = []
         self.start_value = None
@@ -198,19 +204,32 @@ class PaperTrader:
             if new is None:
                 self.queue[i] = None
             elif old is not None and abs(new - old) < tk / 2 and self.queue[i] is not None:
-                pass                                    # même prix : on garde sa place dans la file
+                # même prix : on garde sa place dans la file
+                prev = self.level_qty[i]
+                if self.cfg.queue_cancels and prev and abs(new - best) < tk / 2:
+                    cancels = max(0.0, prev - self.traded[i] - qty)          # disparus sans être échangés
+                    ahead = max(self.queue[i], 0.0)
+                    self.queue[i] = ahead - cancels * min(1.0, ahead / prev)  # part annulée devant nous
+                self.level_qty[i] = qty if abs(new - best) < tk / 2 else None
+                continue
             elif abs(new - best) < tk / 2:
                 self.queue[i] = qty                     # on rejoint le meilleur prix, derrière tout le monde
+                self.level_qty[i] = qty
+                continue
             elif better(new, best):
                 self.queue[i] = 0.0                     # on améliore le meilleur prix : seul à ce prix
             else:
                 self.queue[i] = None                    # derrière le meilleur prix : il faudra le traverser
+            self.level_qty[i] = None
 
     def _queue_fills(self, trades) -> tuple[bool, bool]:
         tk, out = self.cfg.exchange_tick, [False, False]
+        self.traded = [0.0, 0.0]
         for i, px in enumerate(self.quotes):
             if px is None:
                 continue
+            self.traded[i] = sum(tr["qty"] for tr in trades
+                                 if tr["buyer_maker"] == (i == 0) and abs(tr["price"] - px) < tk / 2)
             sells = i == 0                              # notre bid est touché par des ventes (buyer_maker vrai)
             for tr in trades:
                 if tr["buyer_maker"] != sells:
