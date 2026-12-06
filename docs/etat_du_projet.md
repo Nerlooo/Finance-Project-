@@ -3,7 +3,7 @@
 Document de référence pour reprendre le travail : ce qui existe dans le dépôt, les choix arrêtés
 et ce que chaque tâche restante doit respecter. Mis à jour à chaque modification.
 
-**Dernière mise à jour :** 6 décembre 2026, après P3-02 (bots v3 PPO et v3b).
+**Dernière mise à jour :** 6 décembre 2026, après P4-04 (simulation en direct, argent fictif).
 **Membres :** A = Quentin (marché et évaluation), B = Lorenzo (agent et entraînement).
 
 ---
@@ -35,11 +35,15 @@ src/finance_project/eval/evaluate.py   evaluate() commune à toutes les versions
 src/finance_project/agents/qlearning.py  bot v1 Q-learning                    — P2-02 ✔
 src/finance_project/agents/dqn.py      bot v2 DQN (Stable-Baselines3)          — P3-01 ✔
 src/finance_project/agents/ppo.py      bots v3 / v3b PPO, marchés variés       — P3-02 ✔
+src/finance_project/live/paper.py      simulation en direct, argent fictif    — P4-04 ✔ (session réelle à enregistrer)
 scripts/random_policy.py               10 épisodes aléatoires + figure
 scripts/train_v1.py                    entraîne, évalue et range v1
 scripts/train_v2.py                    v2 : `train --seed s` (0, 1, 2) puis `report`
 scripts/train_v3.py                    v3 : `sweep --phi` (2, 5, 10), `train --seed` (1, 2), `v3b`, `report`
-tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py   35 tests
+scripts/paper_live.py                  `live` (Binance, argent fictif), `replay` (hors connexion), `figure`
+scripts/fake_binance.py                faux flux au format Binance, pour tester sans connexion (marché simulé)
+sessions/                              sessions en direct enregistrées (sessions_test/ : hors Git)
+tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py   42 tests
 models/aleatoire/                      politique aléatoire (contrôle)
 models/v1/                             bot v1 (étiquette Git v1) ; seeds_summary.json = v1 sur 3 graines
 models/v2/                             bot v2 (étiquette Git v2) ; seed0/ seed1/ seed2/ + version retenue à la racine
@@ -203,6 +207,26 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
   sensible à la graine (Sharpe 4,02 / 4,90 / 6,08) et v1 reste le plus régulier. Toutes les politiques qui
   gèrent leur stock restent robustes sur marchés variés.
 
+## 10 quater. Simulation en direct avec argent fictif (P4-04)
+
+- `uv run python scripts/paper_live.py live [--plot] [--policy v3]` : flux public Binance
+  (`btcusdt@bookTicker` + `btcusdt@aggTrade`, sans clé, sans compte, **aucun ordre envoyé**), 10 000 USDT fictifs.
+  Dépendance ajoutée : `websockets` (pyproject + uv.lock).
+- Une seconde = un pas, comme à l'entraînement. L'état est construit exactement comme dans `MarketMakingEnv`
+  (test `test_etat_identique_a_l_environnement`) ; le déséquilibre vient des quantités au meilleur prix.
+- **Exécution simulée** : le bid affiché pendant une seconde est exécuté si une transaction réelle
+  vendeuse (`m = true`) a lieu à un prix ≤ bid ; l'ask si une transaction acheteuse a lieu à un prix ≥ ask ;
+  au plus 1 exécution de 0,001 BTC par côté et par seconde, au prix affiché. Limite ±0,02 BTC (D4), frais 0 (D6).
+- **Mise à l'échelle** : chauffe de 60 s pour mesurer σ_réel (écart type des variations du mid sur 1 s) ;
+  ensuite unité de cotation = σ_réel/2 (même proportion qu'à l'entraînement : 0,5 pour σ = 1) et l'état
+  est normalisé par σ_réel (D10). Prix arrondis au tick de la bourse (0,01).
+- Session enregistrée dans `sessions/<date>_<bot>/` : `market.csv`, `trades.csv`, `bot.csv`, `meta.json`,
+  `session.png`. `replay <dossier>` la rejoue **à l'identique** hors connexion (vérifié) ; `--policy v1`
+  rejoue un autre bot sur le même marché ; `--speed 20 --plot` pour la démo.
+- Limites (à dire à l'oral, P4-03) : pas de file d'attente (une exécution dès qu'un prix traverse, même
+  si d'autres ordres étaient devant), pas d'impact de nos ordres, latence ignorée, quantité des
+  transactions ignorée. Le PnL fictif est donc **optimiste**.
+
 ## 11. Ce que les tâches restantes doivent en tenir compte
 
 - **P0-05 (mdp.md)** : reprendre D1 à D9 tels quels.
@@ -225,6 +249,9 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
   Hors échantillon : la deuxième journée réelle doit passer par le simulateur de rejeu (P1-02).
 - **P4-01 (tableau final)** : lire `models/*/metrics.json` et `models/*/seeds_summary.json` (moyenne ± écart
   entre graines) ; montrer aussi `models/v3/robustesse.png`.
+- **P4-04, étape 5 (relecture)** : lancer `scripts/paper_live.py live` 11 minutes (1 min de chauffe + 10 min),
+  puis `replay <dossier>` : la ligne « Identique à la session en direct : oui » valide le critère.
+- **P5-03 (démo)** : la session enregistrée se rejoue hors connexion (`replay … --speed 20 --plot`) : plan B prêt.
 - **P4-02 (carte de politique de v3)** : déjà faite, `models/v3/policy_map.png` ; `dqn.policy_grid(model)` marche
   aussi pour un modèle PPO discret. À comparer à la logique du prix de réservation.
 

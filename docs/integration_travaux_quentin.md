@@ -5,7 +5,7 @@ Pour chaque livrable : ce qu'il faut vérifier, puis ce qu'il faut refaire dans 
 (fil B : environnement, évaluation commune, agents). Les décisions D1 à D9 sont celles de
 `docs/etat_du_projet.md`, section 3.
 
-**État au 6 décembre 2026 (après v3) :** aucun livrable de Quentin dans le dépôt. Tout tourne sur `sim/stub.py`.
+**État au 6 décembre 2026 (après P4-04) :** aucun livrable de Quentin dans le dépôt. Tout tourne sur `sim/stub.py`.
 
 ---
 
@@ -110,6 +110,10 @@ Tous les chiffres actuels viennent de `stub.py`. Une fois `MarketSim` branché :
 - [ ] Mettre à jour les chiffres de `docs/p1-03_relecture.md`, `docs/p1-04_relecture.md`
       et `docs/etat_du_projet.md` (section 9).
 
+- [ ] Direct (P4-04) : avec la calibration réelle, le rapport pas de grille / σ peut changer (D7 : pas ≈ 1/(2k)).
+      Reporter ce rapport dans `PaperConfig.grid_ratio` (aujourd'hui 0,5 = 0,5 USDT / σ 1,0) pour que les
+      cotations en direct gardent les proportions de l'entraînement.
+
 ## 5. P2-01 — références v0 (`agents/baselines.py`, `models/v0/`)
 
 - [ ] Les politiques sont bien des fonctions `obs -> action` évaluées avec `evaluate()` sur les graines
@@ -147,5 +151,5 @@ Tous les chiffres actuels viennent de `stub.py`. Une fois `MarketSim` branché :
 ## Fichiers du fil B touchés par ces intégrations
 
 `src/finance_project/env/mm_env.py` · `src/finance_project/agents/qlearning.py` · `src/finance_project/agents/dqn.py` · `src/finance_project/agents/ppo.py` ·
-`scripts/train_v1.py` · `scripts/train_v2.py` · `scripts/train_v3.py` ·
+`scripts/train_v1.py` · `scripts/train_v2.py` · `scripts/train_v3.py` · `src/finance_project/live/paper.py` ·
 `tests/test_env.py` · `models/v1/*` · `models/v2/*` · `models/v3/*` · `models/v3b/*` · `models/aleatoire/*` · `docs/etat_du_projet.md`

@@ -17,6 +17,7 @@ dependencies = [
     "stable-baselines3>=2.9.2",
     "tensorboard>=2.22.0",
     "torch>=2.15.0",
+    "websockets>=17.4",
 ]
 
 [build-system]
