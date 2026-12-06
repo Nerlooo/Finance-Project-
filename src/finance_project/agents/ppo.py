@@ -34,6 +34,7 @@ class PPOConfig:
     total_timesteps: int = 300_000
     phi: float = 5.0
     continuous_actions: bool = False   # True -> v3b
+    adverse: bool = False              # True -> v4 : simulateur avec sélection adverse (sim/adverse.py)
     randomize: dict = field(default_factory=lambda: dict(RANDOMIZE))
     n_envs: int = 4
     learning_rate: float = 3e-4
@@ -52,6 +53,9 @@ class PPOConfig:
 
     def env_kwargs(self, randomized: bool = True) -> dict:
         kw = {"phi": self.phi, "continuous_actions": self.continuous_actions}
+        if self.adverse:
+            from finance_project.sim.adverse import AdverseMarketSim
+            kw["sim"] = AdverseMarketSim()       # nouvelle instance à chaque environnement
         if randomized and self.randomize:
             kw["randomize"] = dict(self.randomize)
         return kw
@@ -113,8 +117,9 @@ def load(path: Path | str) -> PPO:
 
 
 def save_config(cfg: PPOConfig, path: Path, extra: dict | None = None) -> None:
-    u = MarketMakingEnv()
-    data = {"agent": "PPO (Stable-Baselines3)" + (" , actions continues (v3b)" if cfg.continuous_actions else ""),
+    u = MarketMakingEnv(**{k: v for k, v in cfg.env_kwargs(randomized=False).items() if k == "sim"})
+    data = {"agent": "PPO (Stable-Baselines3)" + (" , actions continues (v3b)" if cfg.continuous_actions else "")
+            + (" , simulateur avec sélection adverse (v4)" if cfg.adverse else ""),
             "ppo": asdict(cfg), "env": {"T": u.T, "q_max": u.q_max, "phi": cfg.phi},
             "marche_reference": {k: getattr(u.sim, k) for k in ("sigma", "A", "k", "tick", "dt", "fee", "size")}}
     if extra:

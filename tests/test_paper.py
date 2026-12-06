@@ -115,3 +115,39 @@ def test_tls_verifie_avec_les_certificats_du_systeme():
     c = ssl_context()
     assert type(c).__module__.startswith("truststore")      # magasin de certificats du système
     assert c.verify_mode == ssl.CERT_REQUIRED and c.check_hostname  # vérification jamais désactivée
+
+
+def test_regle_traverse_plus_prudente():
+    for rule, attendu in (("touche", True), ("traverse", False)):
+        tr = trader_pret(fill_rule=rule)
+        tr.step(book(100.0), [])                  # affiche 99 / 101
+        row = tr.step(book(100.0), [vente(99.0)])  # transaction exactement à notre prix
+        assert bool(row["bid_fill"]) is attendu
+    tr = trader_pret(fill_rule="traverse")
+    tr.step(book(100.0), [])
+    assert tr.step(book(100.0), [vente(98.99)])["bid_fill"]   # traversée stricte : exécuté
+
+
+def test_tick_de_l_actif():
+    tr = trader_pret(exchange_tick=0.5)
+    row = tr.step(book(100.2), [])                # unité 1 : bid 99,2 -> 99,0 ; ask 101,2 -> 101,5
+    assert row["bid_px"] == 99.0 and row["ask_px"] == 101.5
+
+
+def test_classement_des_actifs():
+    import sys
+    sys.path.insert(0, "scripts")
+    from choisir_actif import rank
+    info = {"symbols": [
+        {"symbol": s, "status": "TRADING", "quoteAsset": "USDT", "baseAsset": s[:-4],
+         "filters": [{"filterType": "PRICE_FILTER", "tickSize": t}]}
+        for s, t in (("BTCUSDT", "0.01"), ("PEPEUSDT", "0.00000001"), ("RAREUSDT", "0.0001"), ("USDCUSDT", "0.0001"))]}
+    tickers = [{"symbol": "BTCUSDT", "quoteVolume": "2e9"}, {"symbol": "PEPEUSDT", "quoteVolume": "3e8"},
+               {"symbol": "RAREUSDT", "quoteVolume": "1e5"}, {"symbol": "USDCUSDT", "quoteVolume": "5e9"}]
+    books = [{"symbol": "BTCUSDT", "bidPrice": "46700.00", "askPrice": "46700.01"},
+             {"symbol": "PEPEUSDT", "bidPrice": "0.00000800", "askPrice": "0.00000801"},
+             {"symbol": "RAREUSDT", "bidPrice": "1.0000", "askPrice": "1.0100"},
+             {"symbol": "USDCUSDT", "bidPrice": "1.0000", "askPrice": "1.0001"}]
+    r = rank(info, tickers, books, min_volume=20e6)
+    assert [x["symbol"] for x in r if x["liquide"]] == ["PEPEUSDT", "BTCUSDT"]   # stable exclue, RARE trop peu liquide
+    assert round(r[0]["spread_bps"], 1) == 12.5 and r[1]["spread_bps"] < 0.01

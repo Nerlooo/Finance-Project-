@@ -1,0 +1,283 @@
+{
+  "graine_retenue": 2,
+  "adverse_par_graine": {
+    "0": {
+      "pnl_mean": 0.477632,
+      "pnl_std": 0.297501,
+      "pnl_ci95": [
+        0.418099,
+        0.534585
+      ],
+      "sharpe_mean": 2.770975,
+      "q_abs_mean": 0.004595,
+      "q_abs_max_mean": 0.01416,
+      "reward_mean": 0.311305,
+      "trades_mean": 645.84
+    },
+    "1": {
+      "pnl_mean": 0.436065,
+      "pnl_std": 0.302194,
+      "pnl_ci95": [
+        0.376578,
+        0.494669
+      ],
+      "sharpe_mean": 2.270183,
+      "q_abs_mean": 0.005187,
+      "q_abs_max_mean": 0.01438,
+      "reward_mean": 0.247279,
+      "trades_mean": 674.5
+    },
+    "2": {
+      "pnl_mean": 0.523429,
+      "pnl_std": 0.222157,
+      "pnl_ci95": [
+        0.479326,
+        0.566631
+      ],
+      "sharpe_mean": 3.493597,
+      "q_abs_mean": 0.003806,
+      "q_abs_max_mean": 0.0126,
+      "reward_mean": 0.409044,
+      "trades_mean": 712.23
+    }
+  },
+  "adverse_moyenne_3_graines": {
+    "pnl_mean": 0.479042,
+    "pnl_std": 0.2739506666666667,
+    "sharpe_mean": 2.8449183333333328,
+    "q_abs_mean": 0.004529333333333333,
+    "q_abs_max_mean": 0.013713333333333334,
+    "reward_mean": 0.32254266666666664,
+    "trades_mean": 677.5233333333334
+  },
+  "adverse_ecart_type_3_graines": {
+    "pnl_mean": 0.04369906405176205,
+    "pnl_std": 0.04491596589558477,
+    "sharpe_mean": 0.6150497266541408,
+    "q_abs_mean": 0.0006928378838756821,
+    "q_abs_max_mean": 0.0009704294581953568,
+    "reward_mean": 0.08146589881866728,
+    "trades_mean": 33.298099545369446
+  },
+  "comparaison": {
+    "aléatoire": {
+      "adverse": {
+        "pnl_mean": -0.01733,
+        "pnl_std": 0.449863,
+        "pnl_ci95": [
+          -0.107814,
+          0.067478
+        ],
+        "sharpe_mean": 0.154414,
+        "q_abs_mean": 0.008569,
+        "q_abs_max_mean": 0.01921,
+        "reward_mean": -0.551722,
+        "trades_mean": 681.78,
+        "gain_par_execution": 0.2691275714837314
+      },
+      "ancien": {
+        "pnl_mean": 0.511931,
+        "pnl_std": 0.327636,
+        "pnl_ci95": [
+          0.446874,
+          0.574408
+        ],
+        "sharpe_mean": 1.803729,
+        "q_abs_mean": 0.00836,
+        "q_abs_max_mean": 0.0183,
+        "reward_mean": -0.008522,
+        "trades_mean": 570.07
+      },
+      "gain_par_execution_adverse": 0.2691275714837314
+    },
+    "v1": {
+      "adverse": {
+        "pnl_mean": 0.013805,
+        "pnl_std": 0.156768,
+        "pnl_ci95": [
+          -0.01792,
+          0.043659
+        ],
+        "sharpe_mean": 0.270381,
+        "q_abs_mean": 0.002663,
+        "q_abs_max_mean": 0.01002,
+        "reward_mean": -0.041725,
+        "trades_mean": 687.17,
+        "gain_par_execution": 0.35062168005019584
+      },
+      "ancien": {
+        "pnl_mean": 0.608912,
+        "pnl_std": 0.107318,
+        "pnl_ci95": [
+          0.588079,
+          0.629505
+        ],
+        "sharpe_mean": 5.911385,
+        "q_abs_mean": 0.00264,
+        "q_abs_max_mean": 0.00945,
+        "reward_mean": 0.552443,
+        "trades_mean": 599.13
+      },
+      "gain_par_execution_adverse": 0.35062168005019584
+    },
+    "v2": {
+      "adverse": {
+        "pnl_mean": -0.024823,
+        "pnl_std": 0.232,
+        "pnl_ci95": [
+          -0.071892,
+          0.020923
+        ],
+        "sharpe_mean": 0.042569,
+        "q_abs_mean": 0.003722,
+        "q_abs_max_mean": 0.01383,
+        "reward_mean": -0.151437,
+        "trades_mean": 760.01,
+        "gain_par_execution": 0.28924988035624827
+      },
+      "ancien": {
+        "pnl_mean": 0.6003,
+        "pnl_std": 0.131492,
+        "pnl_ci95": [
+          0.574552,
+          0.625535
+        ],
+        "sharpe_mean": 4.839158,
+        "q_abs_mean": 0.003216,
+        "q_abs_max_mean": 0.01153,
+        "reward_mean": 0.507412,
+        "trades_mean": 638.59
+      },
+      "gain_par_execution_adverse": 0.28924988035624827
+    },
+    "v3": {
+      "adverse": {
+        "pnl_mean": 0.092191,
+        "pnl_std": 0.177808,
+        "pnl_ci95": [
+          0.056702,
+          0.126661
+        ],
+        "sharpe_mean": 0.92798,
+        "q_abs_mean": 0.00299,
+        "q_abs_max_mean": 0.01082,
+        "reward_mean": 0.019734,
+        "trades_mean": 636.82,
+        "gain_par_execution": 0.4013544364849727
+      },
+      "adverse_varies": {
+        "pnl_mean": 0.10991,
+        "pnl_std": 0.2908,
+        "pnl_ci95": [
+          0.05241,
+          0.164957
+        ],
+        "sharpe_mean": 2.006361,
+        "q_abs_mean": 0.002907,
+        "q_abs_max_mean": 0.01058,
+        "reward_mean": 0.03711,
+        "trades_mean": 633.07
+      },
+      "ancien": {
+        "pnl_mean": 0.594273,
+        "pnl_std": 0.103701,
+        "pnl_ci95": [
+          0.573575,
+          0.614281
+        ],
+        "sharpe_mean": 6.077925,
+        "q_abs_mean": 0.002418,
+        "q_abs_max_mean": 0.00876,
+        "reward_mean": 0.546085,
+        "trades_mean": 567.75
+      },
+      "gain_par_execution_adverse": 0.4013544364849727
+    },
+    "règle flux": {
+      "adverse": {
+        "pnl_mean": 0.517294,
+        "pnl_std": 0.253265,
+        "pnl_ci95": [
+          0.466081,
+          0.565816
+        ],
+        "sharpe_mean": 3.231634,
+        "q_abs_mean": 0.004387,
+        "q_abs_max_mean": 0.01286,
+        "reward_mean": 0.379926,
+        "trades_mean": 766.71,
+        "gain_par_execution": 0.3925189513051973
+      },
+      "adverse_varies": {
+        "pnl_mean": 0.427219,
+        "pnl_std": 0.343477,
+        "pnl_ci95": [
+          0.357544,
+          0.492446
+        ],
+        "sharpe_mean": 3.107099,
+        "q_abs_mean": 0.004493,
+        "q_abs_max_mean": 0.01318,
+        "reward_mean": 0.280303,
+        "trades_mean": 757.03
+      },
+      "ancien": {
+        "pnl_mean": 0.574479,
+        "pnl_std": 0.169267,
+        "pnl_ci95": [
+          0.541431,
+          0.606278
+        ],
+        "sharpe_mean": 3.227341,
+        "q_abs_mean": 0.004815,
+        "q_abs_max_mean": 0.01396,
+        "reward_mean": 0.403227,
+        "trades_mean": 665.02
+      },
+      "gain_par_execution_adverse": 0.3925189513051973
+    },
+    "v4": {
+      "adverse": {
+        "pnl_mean": 0.523429,
+        "pnl_std": 0.222157,
+        "pnl_ci95": [
+          0.479326,
+          0.566631
+        ],
+        "sharpe_mean": 3.493597,
+        "q_abs_mean": 0.003806,
+        "q_abs_max_mean": 0.0126,
+        "reward_mean": 0.409044,
+        "trades_mean": 712.23,
+        "gain_par_execution": 0.42417279710864203
+      },
+      "adverse_varies": {
+        "pnl_mean": 0.459942,
+        "pnl_std": 0.277996,
+        "pnl_ci95": [
+          0.404921,
+          0.51194
+        ],
+        "sharpe_mean": 3.54384,
+        "q_abs_mean": 0.003783,
+        "q_abs_max_mean": 0.01246,
+        "reward_mean": 0.347711,
+        "trades_mean": 706.35
+      },
+      "ancien": {
+        "pnl_mean": 0.554142,
+        "pnl_std": 0.133716,
+        "pnl_ci95": [
+          0.528734,
+          0.580709
+        ],
+        "sharpe_mean": 4.151954,
+        "q_abs_mean": 0.003393,
+        "q_abs_max_mean": 0.01126,
+        "reward_mean": 0.46212,
+        "trades_mean": 624.65
+      },
+      "gain_par_execution_adverse": 0.42417279710864203
+    }
+  }
+}

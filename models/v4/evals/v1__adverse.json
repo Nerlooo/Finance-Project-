@@ -1,0 +1,14 @@
+{
+  "pnl_mean": 0.013805,
+  "pnl_std": 0.156768,
+  "pnl_ci95": [
+    -0.01792,
+    0.043659
+  ],
+  "sharpe_mean": 0.270381,
+  "q_abs_mean": 0.002663,
+  "q_abs_max_mean": 0.01002,
+  "reward_mean": -0.041725,
+  "trades_mean": 687.17,
+  "gain_par_execution": 0.35062168005019584
+}

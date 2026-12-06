@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-from finance_project.live.paper import URLS, PaperConfig, load_policy, replay, run_live
+from finance_project.live.paper import PaperConfig, load_policy, replay, run_live, stream_urls
 
 
 def fmt(row, book) -> str:
@@ -30,7 +30,7 @@ def fmt(row, book) -> str:
         lv = f"{float(lvl):.1f}" if isinstance(lvl, float) and not float(lvl).is_integer() else f"{int(float(lvl))}"
         return f"{float(p):>10,.2f} ({lv})".replace(",", " ")
     return (f"[{row['t']:>4}s] {row['phase']:<8} mid {row['mid']:>10,.2f} | achat {px(row['bid_px'], row['bid_level'])}"
-            f"  vente {px(row['ask_px'], row['ask_level'])} | stock {row['q']:+.3f} BTC | PnL {row['pnl']:+8.3f} USDT"
+            f"  vente {px(row['ask_px'], row['ask_level'])} | stock {row['q']:+.6g} | PnL {row['pnl']:+8.3f} USDT"
             f" | {row['n_trades']} exécutions" + ("  ◀ achat exécuté" if row["bid_fill"] else "")
             + ("  ◀ vente exécutée" if row["ask_fill"] else "")).replace(",", " ")
 
@@ -105,7 +105,8 @@ def session_figure(folder: Path, out: Path | None = None) -> Path:
     fig = Figure(figsize=(11, 7.5))
     axes = fig.subplots(3, 1, sharex=True, gridspec_kw={"height_ratios": [2, 1, 1]})
     _draw(axes, d)
-    where = "en direct sur Binance BTCUSDT" if "binance" in meta.get("source", "") else "sur un FLUX SIMULÉ (test, pas Binance)"
+    where = (f"en direct sur Binance {meta.get('symbol', 'BTCUSDT')}" if "binance" in meta.get("source", "")
+             else "sur un FLUX SIMULÉ (test, pas Binance)")
     fig.suptitle(f"Bot {meta['policy']} {where}, argent fictif — PnL final "
                  f"{float(rows[-1]['pnl']):+.2f} USDT, {rows[-1]['n_trades']} exécutions", fontsize=10.5)
     fig.tight_layout()
@@ -115,16 +116,36 @@ def session_figure(folder: Path, out: Path | None = None) -> Path:
     return out
 
 
+def exchange_tick(symbol: str) -> float:
+    """Pas de cotation de la paire, lu dans exchangeInfo (API publique, sans clé)."""
+    import urllib.request
+    from finance_project.live.paper import ssl_context
+    for host in ("https://api.binance.com", "https://data-api.binance.vision"):
+        try:
+            with urllib.request.urlopen(f"{host}/api/v3/exchangeInfo?symbol={symbol}", context=ssl_context(), timeout=10) as r:
+                info = json.load(r)
+            f = next(f for f in info["symbols"][0]["filters"] if f["filterType"] == "PRICE_FILTER")
+            return float(f["tickSize"])
+        except Exception as e:
+            print(f"[tick] {host} : {type(e).__name__} {str(e)[:100]}")
+    raise SystemExit(f"Impossible de lire le tick de {symbol} chez Binance.")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     lv = sub.add_parser("live", help="direct sur Binance (flux public), argent fictif")
-    lv.add_argument("--policy", default="v3", choices=["v3", "v3b", "v2", "v1", "symetrique"])
+    lv.add_argument("--policy", default="v3", choices=["v4", "v3", "v3b", "v2", "v1", "symetrique"])
     lv.add_argument("--minutes", type=float, default=10)
     lv.add_argument("--warmup", type=int, default=60, help="secondes de chauffe (mesure de σ)")
     lv.add_argument("--fee", type=float, default=0.0)
     lv.add_argument("--plot", action="store_true")
     lv.add_argument("--url", default=None, help="adresse websocket (par défaut : Binance)")
+    lv.add_argument("--symbol", default="BTCUSDT", help="paire Binance, ex. PEPEUSDT (voir scripts/choisir_actif.py)")
+    lv.add_argument("--notional", type=float, default=None,
+                    help="taille d'ordre en USDT (défaut : 0,001 BTC pour BTCUSDT, sinon 50 USDT)")
+    lv.add_argument("--fill", default=None, choices=["touche", "traverse"],
+                    help="règle d'exécution (défaut : touche pour BTCUSDT, traverse sinon)")
     lv.add_argument("--out", default="sessions")
     rp = sub.add_parser("replay", help="rejouer une session enregistrée, hors connexion")
     rp.add_argument("folder")
@@ -138,11 +159,18 @@ def main():
 
     if a.cmd == "live":
         policy, cont = load_policy(a.policy)
-        cfg = PaperConfig(duration_s=int(a.minutes * 60), warmup_s=a.warmup, fee=a.fee)
-        folder = Path(a.out) / f"{time.strftime('%Y%m%d-%H%M%S')}_{a.policy}"
-        meta = {"policy": a.policy, "symbol": "BTCUSDT", "source": a.url or URLS[0],
+        sym = a.symbol.upper()
+        btc = sym == "BTCUSDT"
+        tick = 0.01 if (btc or a.url) else exchange_tick(sym)
+        fill = a.fill or ("touche" if btc else "traverse")
+        notional = a.notional if a.notional else (None if btc else 50.0)
+        cfg = PaperConfig(duration_s=int(a.minutes * 60), warmup_s=a.warmup, fee=a.fee, exchange_tick=tick, fill_rule=fill)
+        urls = [a.url] if a.url else stream_urls(sym)
+        stamp = time.strftime('%Y%m%d-%H%M%S')
+        folder = Path(a.out) / (f"{stamp}_{a.policy}" if btc else f"{stamp}_{a.policy}_{sym}")
+        meta = {"policy": a.policy, "symbol": sym, "source": urls[0],
                 "debut": time.strftime("%Y-%m-%d %H:%M:%S %Z"), "argent": "fictif, aucun ordre envoyé"}
-        src = "Binance BTCUSDT" if "binance" in (a.url or URLS[0]) else "flux simulé (test)"
+        src = f"Binance {sym}" if "binance" in urls[0] else "flux simulé (test)"
         plot = LivePlot(f"Bot {a.policy} en direct — {src}, 10 000 USDT fictifs") if a.plot else None
 
         def show(row, book):
@@ -152,9 +180,11 @@ def main():
 
         print(f"Session : {folder}\nChauffe {a.warmup} s (mesure de la volatilité), puis {a.minutes:g} min de cotation. Ctrl+C pour arrêter.")
         try:
-            tr = asyncio.run(run_live(policy, cont, cfg, folder, meta, urls=[a.url] if a.url else URLS, on_row=show))
-            print(f"\nFin. σ mesuré {tr.sigma:.3f} USDT/√s, unité de cotation {cfg.grid_ratio * tr.sigma:.2f} USDT. "
-                  f"PnL fictif {tr.rows[-1]['pnl']:+.3f} USDT, {tr.n_trades} exécutions, stock {tr.q:+.3f} BTC.")
+            print(f"Actif {sym} · tick {tick:g} · règle d'exécution « {fill} »"
+                  + (f" · ordres de {notional:g} USDT" if notional else " · ordres de 0,001 BTC"))
+            tr = asyncio.run(run_live(policy, cont, cfg, folder, meta, urls=urls, on_row=show, notional=notional))
+            print(f"\nFin. σ mesuré {tr.sigma:.6g} USDT/√s, unité de cotation {cfg.grid_ratio * tr.sigma:.6g} USDT. "
+                  f"PnL fictif {tr.rows[-1]['pnl']:+.3f} USDT, {tr.n_trades} exécutions, stock {tr.q:+.6g} {sym[:-4]}.")
             m = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
             m.update({"sigma_mesure": tr.sigma, "pnl_final": tr.rows[-1]["pnl"], "executions": tr.n_trades,
                       "fin": time.strftime("%Y-%m-%d %H:%M:%S %Z")})

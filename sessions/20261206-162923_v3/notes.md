@@ -13,6 +13,7 @@
 | Bot | PnL (USDT) | Gain par exécution (USDT/BTC) | PnL du stock | \|q\| moyen (BTC) |
 |---|---|---|---|---|
 | v3 | −0,21 | −1,67 | −0,08 | 0,0022 |
+| **v4** (simulateur adverse, ajouté ensuite) | +0,86 | −0,77 | +0,94 | 0,0039 |
 | v1 | −0,87 | −0,31 | −0,83 | 0,0021 |
 | v2 | −0,04 | −2,28 | +0,31 | 0,0035 |
 | v3b | −0,37 | −0,91 | −0,28 | 0,0028 |
@@ -33,6 +34,14 @@
    stock : ils font ce pour quoi ils ont été entraînés.
 3. **Une session de 10 minutes est un seul tirage** : elle ne classe pas les bots. Elle montre que la chaîne
    fonctionne en direct et ce qui manque au simulateur pour être réaliste.
+
+## Suite : v4 (models/v4/)
+
+v4 a été entraîné dans un simulateur qui reproduit la sélection adverse et un flux d'ordres informatif.
+Rejoué sur cette session, il **divise par deux la perte par exécution** de v3 (−0,77 contre −1,67 USDT/BTC)
+et lit le déséquilibre du carnet (corrélation de son décalage avec le flux : −0,88). Sur ces 10 minutes,
+le déséquilibre au meilleur prix annonce bien le prix de la seconde suivante (corrélation +0,24).
+Son PnL positif (+0,86) vient encore surtout du stock : une session ne suffit pas à conclure.
 
 ## Pour aller plus loin
 

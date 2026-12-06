@@ -1,6 +1,6 @@
 """P4-04 — Analyse d'une session en direct : rejoue plusieurs bots sur le MÊME marché réel et décompose leur PnL.
 
-    uv run python scripts/analyse_session.py sessions/<dossier>            # v3, v1, v2, v3b, symétrique
+    uv run python scripts/analyse_session.py sessions/<dossier>            # v4, v3, v1, v2, v3b, symétrique
     uv run python scripts/analyse_session.py sessions/<dossier> --sim      # + même mesure dans le simulateur
 
 Décomposition (exacte, aux arrondis près) : PnL = Σ exécutions (prix d'exécution vs mid juste après) + Σ q·Δmid
@@ -19,7 +19,7 @@ import numpy as np
 
 from finance_project.live.paper import load_policy, replay
 
-POLICIES = ["v3", "v1", "v2", "v3b", "symetrique"]
+POLICIES = ["v4", "v3", "v1", "v2", "v3b", "symetrique"]
 LABELS = {"symetrique": "symétrique (2,2)"}
 
 
@@ -110,7 +110,7 @@ def main():
     ax2.set_xticks(x, names, rotation=20, fontsize=8)
     ax2.set_ylabel("|q| moyen (×0,001 BTC)")
     ax2.set_title("Stock porté en moyenne", fontsize=10)
-    fig.suptitle(f"Session réelle {folder.name} : mêmes 10 minutes de marché, cinq bots", fontsize=10.5)
+    fig.suptitle(f"Session réelle {folder.name} : mêmes 10 minutes de marché, six bots", fontsize=10.5)
     fig.tight_layout()
     fig.savefig(folder / "analyse.png", dpi=130)
     print(f"\nÉcrit : {folder / 'analyse.md'}, {folder / 'analyse.png'}")

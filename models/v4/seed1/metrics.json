@@ -1,0 +1,40 @@
+{
+  "name": "v4 graine 1",
+  "n_episodes": 100,
+  "seeds": {
+    "first": 10000,
+    "last": 10099,
+    "count": 100
+  },
+  "env": {
+    "T": 1000,
+    "q_max": 0.02,
+    "phi": 5.0
+  },
+  "units": {
+    "pnl": "USDT",
+    "q": "BTC",
+    "sharpe": "par séance, non annualisé"
+  },
+  "bootstrap": {
+    "seed": 0,
+    "n_boot": 10000,
+    "level": 0.95
+  },
+  "pnl_mean": 0.436065,
+  "pnl_std": 0.302194,
+  "pnl_ci95": [
+    0.376578,
+    0.494669
+  ],
+  "sharpe_mean": 2.270183,
+  "sharpe_std": 1.517116,
+  "q_abs_max_mean": 0.01438,
+  "q_abs_max_worst": 0.02,
+  "q_abs_mean": 0.005187,
+  "trades_mean": 674.5,
+  "fill_rate": 0.365946,
+  "max_drawdown_mean": 0.202225,
+  "max_drawdown_worst": 0.429299,
+  "reward_mean": 0.247279
+}

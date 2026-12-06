@@ -34,11 +34,14 @@ import numpy as np
 
 from finance_project.env.mm_env import ACTIONS
 
-URLS = [
-    "wss://stream.binance.com:9443/stream?streams=btcusdt@bookTicker/btcusdt@aggTrade",
-    "wss://data-stream.binance.vision/stream?streams=btcusdt@bookTicker/btcusdt@aggTrade",
-]
-EXCHANGE_TICK = 0.01
+def stream_urls(symbol: str = "BTCUSDT") -> list[str]:
+    s = symbol.lower()
+    return [f"wss://stream.binance.com:9443/stream?streams={s}@bookTicker/{s}@aggTrade",
+            f"wss://data-stream.binance.vision/stream?streams={s}@bookTicker/{s}@aggTrade"]
+
+
+URLS = stream_urls("BTCUSDT")
+EXCHANGE_TICK = 0.01   # BTCUSDT ; pour un autre actif, PaperConfig.exchange_tick (lu chez Binance)
 MARKET_FIELDS = ["t", "ts_ms", "bid", "bid_qty", "ask", "ask_qty"]
 TRADE_FIELDS = ["t", "ts_ms", "price", "qty", "buyer_maker"]
 BOT_FIELDS = ["t", "mid", "phase", "action", "bid_level", "ask_level", "bid_px", "ask_px",
@@ -58,6 +61,10 @@ class PaperConfig:
     vol_window: int = 30
     trend_window: int = 10
     min_sigma: float = 0.05          # garde-fou si le marché est figé pendant la chauffe
+    exchange_tick: float = EXCHANGE_TICK  # pas de cotation de la bourse pour l'actif
+    fill_rule: str = "touche"        # "touche" : exécuté si une transaction atteint notre prix ;
+                                     # "traverse" : seulement si elle passe STRICTEMENT au-delà (prudent :
+                                     # tient compte de la file d'attente, indispensable sur un actif grand tick)
 
 
 class PaperTrader:
@@ -114,8 +121,11 @@ class PaperTrader:
 
         # 1) exécutions des cotations affichées depuis le début de la seconde
         bid_px, ask_px = self.quotes
-        bid_fill = bid_px is not None and any(tr["buyer_maker"] and tr["price"] <= bid_px for tr in trades)
-        ask_fill = ask_px is not None and any((not tr["buyer_maker"]) and tr["price"] >= ask_px for tr in trades)
+        strict = c.fill_rule == "traverse"
+        bid_fill = bid_px is not None and any(
+            tr["buyer_maker"] and (tr["price"] < bid_px if strict else tr["price"] <= bid_px) for tr in trades)
+        ask_fill = ask_px is not None and any(
+            (not tr["buyer_maker"]) and (tr["price"] > ask_px if strict else tr["price"] >= ask_px) for tr in trades)
         if bid_fill:
             self.cash -= bid_px * c.size * (1 + c.fee)
             self.q = round(self.q + c.size, 9)
@@ -144,9 +154,9 @@ class PaperTrader:
                 b = None                      # limite : on ne cote pas le côté qui ferait dépasser
             if a is not None and self.q - c.size < -c.q_max - 1e-12:
                 a = None
-            unit = c.grid_ratio * self.sigma
-            new_bid = None if b is None else math.floor((mid - b * unit) / EXCHANGE_TICK) * EXCHANGE_TICK
-            new_ask = None if a is None else math.ceil((mid + a * unit) / EXCHANGE_TICK) * EXCHANGE_TICK
+            unit, tk = c.grid_ratio * self.sigma, c.exchange_tick
+            new_bid = None if b is None else math.floor((mid - b * unit) / tk) * tk
+            new_ask = None if a is None else math.ceil((mid + a * unit) / tk) * tk
             self.quotes, self.levels = (new_bid, new_ask), (b, a)
         else:
             self.quotes, self.levels = (None, None), (None, None)
@@ -176,6 +186,9 @@ def load_policy(name: str):
     if name == "v3":
         from finance_project.agents import ppo
         return ppo.load("models/v3/model.zip"), False
+    if name == "v4":
+        from finance_project.agents import ppo
+        return ppo.load("models/v4/model.zip"), False
     if name == "v3b":
         from finance_project.agents import ppo
         return ppo.load("models/v3b/model.zip"), True
@@ -268,15 +281,18 @@ def ssl_context():
         return ssl.create_default_context()
 
 
-async def run_live(policy, continuous: bool, cfg: PaperConfig, folder: Path, meta: dict, urls=URLS, on_row=None):
-    """Se connecte au flux public, agit chaque seconde, enregistre la session. Reconnexion automatique."""
+async def run_live(policy, continuous: bool, cfg: PaperConfig, folder: Path, meta: dict, urls=URLS, on_row=None,
+                   notional: float | None = None):
+    """Se connecte au flux public, agit chaque seconde, enregistre la session. Reconnexion automatique.
+    notional : si donné (USDT), la taille d'ordre est fixée au premier prix reçu : size = notional / mid,
+    et q_max = 20 × size (comme 0,02 BTC = 20 × 0,001 BTC)."""
     import asyncio
 
     import websockets  # dépendance du mode direct seulement
 
     state = {"book": None, "trades": [], "stop": False}
     trader = PaperTrader(policy, cfg, continuous)
-    writer = SessionWriter(folder, {**meta, "config": asdict(cfg)})
+    writer = None
 
     def handle(msg: str):
         m = json.loads(msg)
@@ -306,8 +322,14 @@ async def run_live(policy, continuous: bool, cfg: PaperConfig, folder: Path, met
                 await asyncio.sleep(2)
 
     async def clock():
+        nonlocal writer
         while state["book"] is None:
             await asyncio.sleep(0.1)
+        if notional:
+            mid0 = (state["book"]["bid"] + state["book"]["ask"]) / 2
+            cfg.size = float(f"{notional / mid0:.6g}")
+            cfg.q_max = round(20 * cfg.size, 12)
+        writer = SessionWriter(folder, {**meta, "config": asdict(cfg)})
         state["trades"] = []
         next_tick = time.monotonic()
         while not trader.done:
@@ -327,5 +349,6 @@ async def run_live(policy, continuous: bool, cfg: PaperConfig, folder: Path, met
     finally:
         state["stop"] = True
         task.cancel()
-        writer.close()
+        if writer is not None:
+            writer.close()
     return trader

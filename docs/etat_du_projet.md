@@ -3,7 +3,7 @@
 Document de référence pour reprendre le travail : ce qui existe dans le dépôt, les choix arrêtés
 et ce que chaque tâche restante doit respecter. Mis à jour à chaque modification.
 
-**Dernière mise à jour :** 6 décembre 2026, après la session réelle de P4-04 (Binance, 10 min).
+**Dernière mise à jour :** 6 décembre 2026, après v4 (sélection adverse) et le choix d'un autre actif.
 **Membres :** A = Quentin (marché et évaluation), B = Lorenzo (agent et entraînement).
 
 ---
@@ -30,6 +30,7 @@ docs/integration_travaux_quentin.md    ce que le fil B reprend quand les livrabl
 docs/p1-03_relecture.md                relecture P1-03 (env)
 docs/p1-04_relecture.md                relecture P1-04 (évaluation)
 src/finance_project/sim/stub.py        simulateur PROVISOIRE (à remplacer par sim/market.py, P1-02)
+src/finance_project/sim/adverse.py     v4 : sélection adverse + flux d'ordres informatif (hérite de stub)
 src/finance_project/env/mm_env.py      MarketMakingEnv (Gymnasium)            — P1-03 ✔
 src/finance_project/eval/evaluate.py   evaluate() commune à toutes les versions — P1-04 ✔
 src/finance_project/agents/qlearning.py  bot v1 Q-learning                    — P2-02 ✔
@@ -42,15 +43,18 @@ scripts/train_v2.py                    v2 : `train --seed s` (0, 1, 2) puis `rep
 scripts/train_v3.py                    v3 : `sweep --phi` (2, 5, 10), `train --seed` (1, 2), `v3b`, `report`
 scripts/paper_live.py                  `live` (Binance, argent fictif), `replay` (hors connexion), `figure`
 scripts/fake_binance.py                faux flux au format Binance, pour tester sans connexion (marché simulé)
-scripts/analyse_session.py             rejoue 5 bots sur une session réelle et décompose leur PnL (sélection adverse)
+scripts/analyse_session.py             rejoue 6 bots sur une session réelle et décompose leur PnL (sélection adverse)
+scripts/train_v4.py                    v4 : `train --seed`, `select`, `eval --policy --cond` (parallélisable), `report`
+scripts/choisir_actif.py               classe les paires USDT de Binance (tick, écart, volume) pour la tenue de marché
 sessions/20261206-162923_v3/           session réelle de 10 min (v3) + analyse.md, analyse.png, notes.md
 sessions/                              sessions en direct enregistrées (sessions_test/ : hors Git)
-tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py   42 tests
+tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py, test_adverse.py   51 tests
 models/aleatoire/                      politique aléatoire (contrôle)
 models/v1/                             bot v1 (étiquette Git v1) ; seeds_summary.json = v1 sur 3 graines
 models/v2/                             bot v2 (étiquette Git v2) ; seed0/ seed1/ seed2/ + version retenue à la racine
 models/v3/                             bot v3 (étiquette v3) ; phi2/ phi5/ phi10/ (= graine 0), seed1/ seed2/, robustesse.png
 models/v3b/                            bot v3b, actions continues (étiquette v3b)
+models/v4/                             bot v4, simulateur adverse (étiquette v4) ; evals/, comparaison.png
 runs/                                  journaux TensorBoard (hors Git) : uv run tensorboard --logdir runs
 figures/p1-03_politique_aleatoire.png
 ```
@@ -70,6 +74,8 @@ figures/p1-03_politique_aleatoire.png
 | D9 | Taille d'ordre 0,001 BTC, q_max 0,02 BTC, T = 1 000 pas de 1 s | site |
 | D10 | **Volatilité de l'état normalisée par `sigma_ref`** (σ du simulateur à la création, fixe), plus par le σ courant | avec des marchés variés (v3), σ change à chaque épisode : normaliser par le σ courant cacherait à l'agent que le marché est agité. Sans effet quand σ est fixe |
 | D11 | **Marchés variés** : `MarketMakingEnv(randomize={"sigma": (0.5, 2.0), "k": (0.6, 1.6)})`, tirage log-uniforme à chaque `reset`, avec le générateur de l'épisode (reproductible). σ et k sont renvoyés dans `info` | P3-02 ; plages : σ de ÷2 à ×2 ; k tel que 1/k reste dans la grille |
+| D13 | **Simulateur avec sélection adverse** (v4, `sim/adverse.py`) : flux AR(1) ρ = 0,8 visible dans l'état, prix qui dérive dans le sens du flux (β = 0,4), exécution par traversée du chemin intra-seconde (10 sous-pas) + flux innocent A_u = 0,5 | session réelle : en simulation une exécution rapportait +1,03 USDT/BTC, en réel −0,3 à −2,3 ; déséquilibre réel → prix à 1 s : corrélation +0,24 |
+| D14 | **Mode direct multi-actifs** : `--symbol`, tick lu chez Binance, taille en USDT (`--notional`, 50 par défaut), q_max = 20 × taille, règle d'exécution `traverse` (stricte) par défaut hors BTC | actifs « grand tick » : la file d'attente rend la règle « touche » trop optimiste |
 | D12 | **Actions continues** (v3b) : `continuous_actions=True` → `Box(-1, 1, (2,))`, niveau = 2 + a ∈ [1, 3], pas d'action « ne pas coter » | P3-02 |
 
 ## 4. Contrat du simulateur (pour P1-02, `src/finance_project/sim/market.py`)
@@ -213,7 +219,8 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
 
 - `uv run python scripts/paper_live.py live [--plot] [--policy v3]` : flux public Binance
   (`btcusdt@bookTicker` + `btcusdt@aggTrade`, sans clé, sans compte, **aucun ordre envoyé**), 10 000 USDT fictifs.
-  Dépendance ajoutée : `websockets` (pyproject + uv.lock).
+  Dépendances ajoutées : `websockets`, et `truststore` pour que Python utilise les certificats du système
+  (sur macOS, le Python de uv ne les lit pas : `SSLCertVerificationError`). La vérification TLS reste active.
 - Une seconde = un pas, comme à l'entraînement. L'état est construit exactement comme dans `MarketMakingEnv`
   (test `test_etat_identique_a_l_environnement`) ; le déséquilibre vient des quantités au meilleur prix.
 - **Exécution simulée** : le bid affiché pendant une seconde est exécuté si une transaction réelle
@@ -236,6 +243,26 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
   simulateur, l'exécution est indépendante du mouvement du prix ; en réel, on est exécuté parce que le prix
   traverse la cotation. Une cotation symétrique (2,2) finit à +2,39 USDT, mais uniquement grâce à un stock
   vendeur ≈ 0,013 BTC tenu pendant une baisse de 70 USDT (pari directionnel). Une session = un tirage.
+
+## 10 quinquies. Bot v4 — sélection adverse (après P4-04)
+
+- PPO avec les réglages de v3 (φ = 10, marchés variés), entraîné dans `AdverseMarketSim` ; 3 graines, choix au
+  Sharpe de validation (graine 2). Charger : `ppo.load("models/v4/model.zip")` ; `paper_live.py --policy v4`.
+- Test, simulateur adverse : **v4 Sharpe 3,49** (3 graines : 2,84 ± 0,62) ; règle « flux » à la main 3,23 ;
+  v3 0,93 ; v1 0,27 ; v2 0,04. Ancien simulateur : v4 4,15 (v3 6,08).
+- Session Binance rejouée : v4 +0,86 USDT, perte par exécution divisée par deux (−0,77 contre −1,67 pour v3) ;
+  son décalage suit le flux (corrélation −0,88). Le PnL positif vient surtout du stock : à confirmer.
+- Carte de politique stock × flux (`models/v4/policy_map.png`) : frontière en diagonale = prix de réservation
+  corrigé du flux. **Figure la plus parlante pour l'oral (P4-02).**
+
+## 10 sexies. Changer d'actif (recherche du 6 décembre)
+
+- BTCUSDT est un actif « petit tick » (0,01 pour ~47 000) : pas d'écart à capturer, sélection adverse forte,
+  concurrence des teneurs de marché les plus rapides. Les actifs « grand tick » (écart bloqué à un tick qui pèse
+  lourd dans le prix) laissent un écart réel, mais la priorité dans la file d'attente compte.
+- `scripts/choisir_actif.py` classe les paires USDT liquides par écart relatif ; `paper_live.py live --symbol X`
+  lance une session (règle d'exécution stricte, ordres de 50 USDT). Les frais maker à 0 (D6) existent :
+  Binance.US les applique sur toutes ses paires au comptant depuis avril 2026.
 
 ## 11. Ce que les tâches restantes doivent en tenir compte
 
@@ -264,6 +291,10 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
 - **P4-03 (limites)** : la limite « sélection adverse » est chiffrée sur données réelles
   (`sessions/20261206-162923_v3/notes.md`, `analyse.png`) : à reprendre telle quelle dans la diapositive.
 - **P5-03 (démo)** : la session enregistrée se rejoue hors connexion (`replay … --speed 20 --plot`) : plan B prêt.
+- **P4-01 / P4-02** : ajouter v4 au tableau final et montrer `models/v4/comparaison.png` et `policy_map.png`
+  (stock × flux), plus parlants que la carte de v3.
+- **P1-01 / P1-02** : la calibration devrait aussi estimer la corrélation flux → prix (D13 : β) et la part
+  d'exécutions par traversée, pour remplacer les valeurs choisies de `sim/adverse.py`.
 - **P4-02 (carte de politique de v3)** : déjà faite, `models/v3/policy_map.png` ; `dqn.policy_grid(model)` marche
   aussi pour un modèle PPO discret. À comparer à la logique du prix de réservation.
 
