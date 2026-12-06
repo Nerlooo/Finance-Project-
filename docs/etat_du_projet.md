@@ -3,7 +3,7 @@
 Document de référence pour reprendre le travail : ce qui existe dans le dépôt, les choix arrêtés
 et ce que chaque tâche restante doit respecter. Mis à jour à chaque modification.
 
-**Dernière mise à jour :** 6 décembre 2026, après P4-04 (simulation en direct, argent fictif).
+**Dernière mise à jour :** 6 décembre 2026, après la session réelle de P4-04 (Binance, 10 min).
 **Membres :** A = Quentin (marché et évaluation), B = Lorenzo (agent et entraînement).
 
 ---
@@ -35,15 +35,17 @@ src/finance_project/eval/evaluate.py   evaluate() commune à toutes les versions
 src/finance_project/agents/qlearning.py  bot v1 Q-learning                    — P2-02 ✔
 src/finance_project/agents/dqn.py      bot v2 DQN (Stable-Baselines3)          — P3-01 ✔
 src/finance_project/agents/ppo.py      bots v3 / v3b PPO, marchés variés       — P3-02 ✔
-src/finance_project/live/paper.py      simulation en direct, argent fictif    — P4-04 ✔ (session réelle à enregistrer)
+src/finance_project/live/paper.py      simulation en direct, argent fictif    — P4-04 ✔
 scripts/random_policy.py               10 épisodes aléatoires + figure
 scripts/train_v1.py                    entraîne, évalue et range v1
 scripts/train_v2.py                    v2 : `train --seed s` (0, 1, 2) puis `report`
 scripts/train_v3.py                    v3 : `sweep --phi` (2, 5, 10), `train --seed` (1, 2), `v3b`, `report`
 scripts/paper_live.py                  `live` (Binance, argent fictif), `replay` (hors connexion), `figure`
 scripts/fake_binance.py                faux flux au format Binance, pour tester sans connexion (marché simulé)
+scripts/analyse_session.py             rejoue 5 bots sur une session réelle et décompose leur PnL (sélection adverse)
+sessions/20261206-162923_v3/           session réelle de 10 min (v3) + analyse.md, analyse.png, notes.md
 sessions/                              sessions en direct enregistrées (sessions_test/ : hors Git)
-tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py   43 tests
+tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py   42 tests
 models/aleatoire/                      politique aléatoire (contrôle)
 models/v1/                             bot v1 (étiquette Git v1) ; seeds_summary.json = v1 sur 3 graines
 models/v2/                             bot v2 (étiquette Git v2) ; seed0/ seed1/ seed2/ + version retenue à la racine
@@ -211,8 +213,7 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
 
 - `uv run python scripts/paper_live.py live [--plot] [--policy v3]` : flux public Binance
   (`btcusdt@bookTicker` + `btcusdt@aggTrade`, sans clé, sans compte, **aucun ordre envoyé**), 10 000 USDT fictifs.
-  Dépendances ajoutées : `websockets`, et `truststore` pour que Python utilise les certificats du système
-  (sur macOS, le Python de uv ne les lit pas : `SSLCertVerificationError`). La vérification TLS reste active.
+  Dépendance ajoutée : `websockets` (pyproject + uv.lock).
 - Une seconde = un pas, comme à l'entraînement. L'état est construit exactement comme dans `MarketMakingEnv`
   (test `test_etat_identique_a_l_environnement`) ; le déséquilibre vient des quantités au meilleur prix.
 - **Exécution simulée** : le bid affiché pendant une seconde est exécuté si une transaction réelle
@@ -227,6 +228,14 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
 - Limites (à dire à l'oral, P4-03) : pas de file d'attente (une exécution dès qu'un prix traverse, même
   si d'autres ordres étaient devant), pas d'impact de nos ordres, latence ignorée, quantité des
   transactions ignorée. Le PnL fictif est donc **optimiste**.
+- **Session réelle du 6 décembre 2026, 16:29–16:40** (`sessions/20261206-162923_v3/`) : BTC ≈ 46 700 USDT,
+  σ mesuré 15,3 USDT/√s, 25 744 transactions réelles. v3 : **−0,21 USDT**, 80 exécutions, stock maîtrisé
+  (|q| moyen 0,0022 BTC). Rejeu hors connexion identique (critère de P4-04 rempli).
+- **Résultat principal : la sélection adverse, chiffrée.** Gain par exécution mesuré contre le mid juste après :
+  **+1,03 USDT/BTC dans le simulateur, −0,3 à −2,3 USDT/BTC sur le vrai marché** pour les 5 bots. Dans le
+  simulateur, l'exécution est indépendante du mouvement du prix ; en réel, on est exécuté parce que le prix
+  traverse la cotation. Une cotation symétrique (2,2) finit à +2,39 USDT, mais uniquement grâce à un stock
+  vendeur ≈ 0,013 BTC tenu pendant une baisse de 70 USDT (pari directionnel). Une session = un tirage.
 
 ## 11. Ce que les tâches restantes doivent en tenir compte
 
@@ -250,8 +259,10 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
   Hors échantillon : la deuxième journée réelle doit passer par le simulateur de rejeu (P1-02).
 - **P4-01 (tableau final)** : lire `models/*/metrics.json` et `models/*/seeds_summary.json` (moyenne ± écart
   entre graines) ; montrer aussi `models/v3/robustesse.png`.
-- **P4-04, étape 5 (relecture)** : lancer `scripts/paper_live.py live` 11 minutes (1 min de chauffe + 10 min),
-  puis `replay <dossier>` : la ligne « Identique à la session en direct : oui » valide le critère.
+- **P4-04, étape 5 (relecture)** : rejouer `sessions/20261206-162923_v3` (`paper_live.py replay`) : la ligne
+  « Identique à la session en direct : oui » valide le critère ; `analyse_session.py` refait la comparaison.
+- **P4-03 (limites)** : la limite « sélection adverse » est chiffrée sur données réelles
+  (`sessions/20261206-162923_v3/notes.md`, `analyse.png`) : à reprendre telle quelle dans la diapositive.
 - **P5-03 (démo)** : la session enregistrée se rejoue hors connexion (`replay … --speed 20 --plot`) : plan B prêt.
 - **P4-02 (carte de politique de v3)** : déjà faite, `models/v3/policy_map.png` ; `dqn.policy_grid(model)` marche
   aussi pour un modèle PPO discret. À comparer à la logique du prix de réservation.
