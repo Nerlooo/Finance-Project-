@@ -314,12 +314,16 @@ def replay_seconds(folder: Path, cfg: MicroConfig) -> MicroTrader:
 
 
 # ------------------------------------------------------------------ direct
-def stream_urls(symbol: str, market: str = "spot") -> list[str]:
+def stream_urls(symbol: str, market: str = "spot") -> list[list[str]]:
+    """Groupes de connexions : une connexion par groupe, adresses de secours dans chaque groupe.
+    Contrats à terme USDⓈ-M : depuis la migration de 2026, le carnet (@bookTicker) passe par /public et les
+    transactions (@aggTrade) par /market ; une connexion sans chemin ne reçoit plus les transactions."""
     s = symbol.lower()
     if market == "futures":
-        return [f"wss://fstream.binance.com/stream?streams={s}@bookTicker/{s}@aggTrade"]
-    return [f"wss://stream.binance.com:9443/stream?streams={s}@bookTicker/{s}@aggTrade",
-            f"wss://data-stream.binance.vision/stream?streams={s}@bookTicker/{s}@aggTrade"]
+        return [[f"wss://fstream.binance.com/public/stream?streams={s}@bookTicker"],
+                [f"wss://fstream.binance.com/market/stream?streams={s}@aggTrade"]]
+    return [[f"wss://stream.binance.com:9443/stream?streams={s}@bookTicker/{s}@aggTrade",
+             f"wss://data-stream.binance.vision/stream?streams={s}@bookTicker/{s}@aggTrade"]]
 
 
 def parse(msg: str):
@@ -333,7 +337,7 @@ def parse(msg: str):
     return None
 
 
-async def run_live(cfg: MicroConfig, folder: Path, meta: dict, urls: list[str], duration_s: int,
+async def run_live(cfg: MicroConfig, folder: Path, meta: dict, url_groups: list[list[str]], duration_s: int,
                    notional: float | None, on_fill=None, on_second=None) -> MicroTrader:
     import asyncio
 
@@ -370,7 +374,7 @@ async def run_live(cfg: MicroConfig, folder: Path, meta: dict, urls: list[str], 
                 if on_fill:
                     on_fill(f)
 
-    async def reader():
+    async def reader(urls: list[str]):
         k = 0
         while not state["stop"]:
             url = urls[k % len(urls)]
@@ -386,7 +390,7 @@ async def run_live(cfg: MicroConfig, folder: Path, meta: dict, urls: list[str], 
                 k += 1
                 await asyncio.sleep(2)
 
-    task = asyncio.create_task(reader())
+    tasks = [asyncio.create_task(reader(g)) for g in url_groups]
     try:
         while state["t0"] is None:
             await asyncio.sleep(0.1)
@@ -398,7 +402,8 @@ async def run_live(cfg: MicroConfig, folder: Path, meta: dict, urls: list[str], 
                 on_second(tr, sec)
     finally:
         state["stop"] = True
-        task.cancel()
+        for t in tasks:
+            t.cancel()
         if writer is not None:
             writer.close()
     return tr

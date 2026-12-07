@@ -81,14 +81,17 @@ class Stats:
                 "mouvements": self.moves, "net_bp": round(net, 2), "score": round(exec_min * max(net, 0.0), 2)}
 
 
-async def listen(market: str, symbols: list[str], stats: dict, seconds: int):
+async def listen(market: str, symbols: list[str], stats: dict, seconds: int, kinds=("bookTicker", "aggTrade")):
     import websockets
 
     from finance_project.live.micro import parse
     from finance_project.live.paper import ssl_context
-    streams = "/".join(f"{s.lower()}@bookTicker/{s.lower()}@aggTrade" for s in symbols)
-    url = (f"wss://fstream.binance.com/stream?streams={streams}" if market == "futures"
-           else f"wss://stream.binance.com:9443/stream?streams={streams}")
+    streams = "/".join(f"{s.lower()}@{k}" for s in symbols for k in kinds)
+    if market == "futures":   # migration 2026 : carnet sur /public, transactions sur /market
+        route = "public" if kinds == ("bookTicker",) else "market"
+        url = f"wss://fstream.binance.com/{route}/stream?streams={streams}"
+    else:
+        url = f"wss://stream.binance.com:9443/stream?streams={streams}"
     end = time.monotonic() + seconds
     while time.monotonic() < end:
         try:
@@ -113,7 +116,9 @@ async def main_async(seconds: int):
     stats = {("spot", s): Stats("spot", s) for s in SPOT}
     stats.update({("futures", s): Stats("futures", s) for s in FUTURES})
     print(f"Écoute de {len(SPOT)} paires au comptant et {len(FUTURES)} contrats à terme pendant {seconds} s…")
-    await asyncio.gather(listen("spot", SPOT, stats, seconds), listen("futures", FUTURES, stats, seconds))
+    await asyncio.gather(listen("spot", SPOT, stats, seconds),
+                         listen("futures", FUTURES, stats, seconds, ("bookTicker",)),
+                         listen("futures", FUTURES, stats, seconds, ("aggTrade",)))
     return [r for r in (st.summary() for st in stats.values()) if r]
 
 
@@ -127,7 +132,7 @@ def show(rows: list[dict]):
               .replace(",", " "))
     best = rows[0] if rows and rows[0]["score"] > 0 else None
     if best:
-        flag = " --market futures --fee 0.0002" if best["marche"] == "futures" else " --fee 0.001"
+        flag = " --market futures" if best["marche"] == "futures" else ""
         print(f"\nMeilleur candidat : {best['paire']} ({best['marche']}). Lancer :\n"
               f"  uv run python scripts/bot_micro.py live --symbol {best['paire']}{flag} --plot")
     else:

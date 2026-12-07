@@ -3,7 +3,7 @@
 Document de référence pour reprendre le travail : ce qui existe dans le dépôt, les choix arrêtés
 et ce que chaque tâche restante doit respecter. Mis à jour à chaque modification.
 
-**Dernière mise à jour :** 6 décembre 2026, après v5 (teneur de marché de microstructure, par événements).
+**Dernière mise à jour :** 7 décembre 2026, correction des flux des contrats à terme (v5, scan).
 **Membres :** A = Quentin (marché et évaluation), B = Lorenzo (agent et entraînement).
 
 ---
@@ -295,6 +295,13 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
 - `scripts/bot_micro.py live --symbol X [--market futures] --plot` : chaque exécution s'affiche à la milliseconde
   (sens, prix, attente dans la file, stock, PnL) ; session dans `sessions_v5/` ; `replay` identique hors connexion,
   avec possibilité de changer frais et latence pour tester la robustesse.
+- **Flux des contrats à terme (migration Binance 2026)** : le carnet (`@bookTicker`) passe par
+  `wss://fstream.binance.com/public/…` et les transactions (`@aggTrade`) par `wss://fstream.binance.com/market/…` ;
+  une connexion sans chemin ne reçoit plus les transactions. v5 et `scan_marche.py` ouvrent les deux.
+- Premier scan (7 décembre, 8 h 40, comptant seulement fiable) : seul PEPEUSDT a un gain net positif après frais
+  au comptant (écart 27 bp − 20 bp de frais = +7 bp, ~2 exécutions/min estimées) ; le signal de déséquilibre est
+  juste dans 66 à 95 % des cas selon la paire ; ADAUSDT en contrats à terme : écart 7,7 bp − 4 bp de frais = +3,7 bp
+  (volume à remesurer après correction).
 - Limite connue : un rejeu des sessions enregistrées à la seconde ne permet pas de juger v5 (ses ordres y restent
   figés une seconde) ; seules les sessions par événements comptent.
 

@@ -178,10 +178,10 @@ def main():
         fee = a.fee if a.fee is not None else (0.0002 if a.market == "futures" else 0.001)
         tick = 0.01 if a.url else exchange_tick(sym, a.market)
         cfg = MicroConfig(tick=tick, fee=fee, latency_ms=a.latency)
-        urls = [a.url] if a.url else stream_urls(sym, a.market)
+        groups = [[a.url]] if a.url else stream_urls(sym, a.market)
         folder = Path(a.out) / f"{time.strftime('%Y%m%d-%H%M%S')}_v5_{a.market}_{sym}"
         t0 = int(time.time() * 1000)
-        meta = {"policy": "v5", "symbol": sym, "market": a.market, "source": urls[0], "t0_ms": t0,
+        meta = {"policy": "v5", "symbol": sym, "market": a.market, "source": " + ".join(g[0] for g in groups), "t0_ms": t0,
                 "debut": time.strftime("%Y-%m-%d %H:%M:%S %Z"), "argent": "fictif, aucun ordre envoyé",
                 "notional_usdt": a.notional}
         unit = sym[:-4]
@@ -206,7 +206,7 @@ def main():
                 seen[0] = len(tr.fills)
 
         try:
-            tr = asyncio.run(run_live(cfg, folder, meta, urls, int(a.minutes * 60), a.notional, on_fill, on_second))
+            tr = asyncio.run(run_live(cfg, folder, meta, groups, int(a.minutes * 60), a.notional, on_fill, on_second))
         except KeyboardInterrupt:
             print("\nArrêt manuel : session partielle enregistrée.")
             tr = None
