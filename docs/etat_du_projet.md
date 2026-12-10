@@ -54,7 +54,7 @@ sessions_v5/                           sessions v5 enregistrées événement par
 sessions/20261206-162923_v3/           session réelle de 10 min (v3) + analyse.md, analyse.png, notes.md
 sessions/20261206-185921_v4_PEPEUSDT/  session réelle PEPE (v4) : 0 exécution, file d'attente ; notes.md
 sessions/                              sessions en direct enregistrées (sessions_test/ : hors Git)
-tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py, test_adverse.py, test_micro.py   69 tests
+tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py, test_adverse.py, test_micro.py   74 tests
 models/aleatoire/                      politique aléatoire (contrôle)
 models/v1/                             bot v1 (étiquette Git v1) ; seeds_summary.json = v1 sur 3 graines
 models/v2/                             bot v2 (étiquette Git v2) ; seed0/ seed1/ seed2/ + version retenue à la racine
@@ -88,6 +88,7 @@ figures/p1-03_politique_aleatoire.png
 | D18 | **Frais réels par marché** : comptant 0,1 % par ordre (utilisateur standard), contrats à terme USDⓈ-M 0,02 % (maker) | v5 doit gagner après frais ; seuls les marchés où l'écart dépasse 2 × frais peuvent l'être |
 | D19 | **v5b : priorité dans la file** (`max_wait_s`, `improve_one_side`, désactivés dans `MicroConfig`, activés par `bot_micro.py --policy v5b`) : ne pas rejoindre / quitter une file dont l'attente estimée (devant nous / débit au meilleur prix, moyenne exp. 60 s) dépasse 60 s, sauf pour le côté qui réduit le stock ; quand l'écart s'ouvre, améliorer côté par côté (le mieux protégé d'abord) si l'écart restant couvre les frais | Albers et al. 2025 (Binance) : exécution en fin de file −0,78 bp contre −0,06 bp en tête ; Moallemi & Yuan : la place vaut l'ordre de l'écart. Désactivé par défaut pour rejouer les sessions v5 à l'identique |
 | D20 | **Choix de l'actif par markout** : score du scan = exécutions/min × (markout à 5 s − frais), et 0 si tick relatif ≤ 2 × frais | grand tick nécessaire (Dayri & Rosenbaum ; Wyart et al.) ; « écart − frais » ignorait la sélection adverse |
+| D21 | **Exécution selon la taille** (`size_aware_fills`, activé par `bot_micro.py live` ; `replay --size-fills` pour les anciennes sessions) : le volume échangé à notre prix sert d'abord la file devant nous ; le surplus s'accumule sur notre ordre, exécuté quand il couvre toute sa taille (ou si une transaction traverse notre prix). PnL « réel si tout revendu » (`pnl_liquidation`, frais preneur 0,05 % futures, 0,1 % comptant) affiché chaque seconde | l'ancienne règle exécutait tout l'ordre dès 1 unité au-delà de la file : négligeable à 50 USDT, trop optimiste pour de gros ordres (`--notional`) |
 | D12 | **Actions continues** (v3b) : `continuous_actions=True` → `Box(-1, 1, (2,))`, niveau = 2 + a ∈ [1, 3], pas d'action « ne pas coter » | P3-02 |
 
 ## 4. Contrat du simulateur (pour P1-02, `src/finance_project/sim/market.py`)
@@ -321,6 +322,9 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
   qui réduit le stock reste toujours en file** (D19). Rejeu des mêmes événements : v5 46 exéc., −0,12 USDT ;
   v5b 60 s 12 exéc., stock 0, +0,03 ; v5b 300 s 41 exéc., +0,18 (gros stock). Une session : pas de conclusion.
 - Point ouvert : le seuil `--wait` (60 s) est à régler par rejeu sur plusieurs sessions ADA futures.
+- D21 (exécution selon la taille) : rejeu de la session ADA avec `--size-fills` : 10 exéc. au lieu de 12,
+  +0,05 USDT à 50 USDT par ordre ; `replay --notional N` rejoue avec des ordres plus gros. Une seule session :
+  ne pas augmenter la taille avant d'avoir montré un gain positif sur plusieurs sessions.
 
 ## 11. Ce que les tâches restantes doivent en tenir compte
 

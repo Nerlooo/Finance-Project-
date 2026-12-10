@@ -58,9 +58,21 @@ Elles sont **désactivées dans `MicroConfig`** pour que les sessions v5 déjà 
 `live --policy v5|v5b --wait 60` ; `replay <session> --policy v5b --wait 30` pour rejouer une session avec un
 autre bot ou un autre réglage. Les dossiers de session portent le nom du bot (`…_v5b_futures_ADAUSDT`).
 
+### Règle d'exécution selon la taille et PnL « réel » (ajout du 10 décembre, après-midi)
+- `size_aware_fills` : avant, un ordre était entièrement exécuté dès que le volume échangé à son prix dépassait
+  la file devant lui, ne serait-ce que d'une unité. C'était négligeable avec 50 USDT, mais trop optimiste avec
+  de gros ordres. Maintenant, le surplus au-delà de la file s'accumule sur notre ordre, qui n'est exécuté
+  que quand ce surplus couvre toute sa taille (ou quand une transaction traverse notre prix). La règle est
+  activée pour toute nouvelle session. Pour les anciennes : `replay --size-fills`, et `--notional 500` pour
+  rejouer avec des ordres plus gros.
+- La ligne d'état affiche maintenant aussi le **PnL « réel si tout revendu »** : le stock est revendu tout de
+  suite au meilleur prix d'achat (ou racheté au meilleur prix de vente), frais de preneur payés. Le PnL
+  habituel valorise le stock au mid et bouge à chaque tick (±0,115 USDT par tick pour 3 ordres de 50 USDT
+  sur ADA), ce qui le rend trompeur en cours de session.
+
 ### Tests
 `tests/test_micro.py` : +8 tests (amélioration côté par côté, refus si frais non couverts, file trop longue,
-côté qui vide le stock, markout positif / négatif, filtre du tick). **70 tests au total, tous verts.**
+côté qui vide le stock, markout positif / négatif, filtre du tick). **74 tests au total, tous verts** (avec les ajouts de l'après-midi).
 
 ## 3. Résultats
 

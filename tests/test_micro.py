@@ -215,3 +215,33 @@ def test_scan_intervalle_de_confiance_et_message_sans_candidat(capsys):
     show([r])
     out = capsys.readouterr().out
     assert "pas une panne" in out and "La moins mauvaise" in out and "XUSDT" in out
+
+
+def test_pnl_si_tout_revendu():
+    tr = MicroTrader(cfg(taker_fee=0.001))
+    tr.on_book(book(99, 1, 100, 1), 0)
+    tr.on_trade(sell(99, 2), 1)                          # achat de 1 à 99
+    tr.on_book(book(99, 1, 101, 1), 2)                   # mid 100
+    assert np.isclose(tr.pnl(), 1.0)                     # stock valorisé au mid : +1
+    assert np.isclose(tr.pnl_liquidation(), -99 * 0.001) # revendu au meilleur achat 99, frais preneur : −0,099
+
+
+def test_execution_selon_la_taille_de_l_ordre():
+    tr = MicroTrader(cfg(size=5.0, size_aware_fills=True))
+    tr.on_book(book(99, 10, 100, 10), 0)                 # 10 devant nous, ordre de 5
+    assert tr.on_trade(sell(99, 12), 1) == []            # 10 pour la file, 2 pour nous : pas assez
+    o = tr.orders["bid"][0]
+    assert o.ahead == 0 and o.got == 2
+    tr.on_book(book(99, 8, 100, 10), 2)                  # mise à jour du carnet : le cumul est conservé
+    assert tr.orders["bid"][0].got == 2
+    fills = tr.on_trade(sell(99, 3), 3)                  # 2 + 3 = 5 : exécuté
+    assert len(fills) == 1 and tr.q == 5
+    ancien = MicroTrader(cfg(size=5.0))                  # ancienne règle : exécuté dès que la file est dépassée
+    ancien.on_book(book(99, 10, 100, 10), 0)
+    assert len(ancien.on_trade(sell(99, 12), 1)) == 1
+
+
+def test_traversee_execute_tout_l_ordre():
+    tr = MicroTrader(cfg(size=5.0, size_aware_fills=True))
+    tr.on_book(book(99, 10, 100, 10), 0)
+    assert len(tr.on_trade(sell(98, 1), 1)) == 1         # transaction sous notre prix : niveau épuisé

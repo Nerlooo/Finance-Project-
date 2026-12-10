@@ -17,7 +17,8 @@ v5 applique ce que fait la littérature sur la tenue de marché à haute fréque
    si l'écart restant couvre les frais.
 
 Exécutions simulées (prudentes) : file d'attente avec annulations au prorata (D15) ; exécuté quand le volume
-échangé à notre prix dépasse la quantité devant nous, ou quand une transaction passe au-delà de notre prix ;
+échangé à notre prix dépasse la quantité devant nous (avec size_aware_fills : la dépasse d'au moins notre
+taille, cumulée sur plusieurs transactions), ou quand une transaction passe au-delà de notre prix ;
 taille fixe ; frais maker « fee » sur chaque exécution. LATENCE : un ordre n'entre dans la file qu'après
 latency_ms, et un ordre annulé reste exécutable pendant latency_ms (on peut être servi au pire moment).
 
@@ -62,6 +63,8 @@ class MicroConfig:
     max_wait_s: float | None = None  # v5b : attente maximale estimée dans la file (None = règle désactivée)
     rate_tau_s: float = 60.0       # v5b : fenêtre (s) de la moyenne du volume échangé au meilleur prix
     improve_one_side: bool = False  # v5b : améliorer côté par côté (premier du nouveau niveau)
+    taker_fee: float = 0.0         # frais preneur, pour pnl_liquidation() seulement (n'influence pas le bot)
+    size_aware_fills: bool = False  # exécution seulement quand le volume au-delà de la file couvre TOUTE notre taille
 
 
 @dataclass
@@ -74,6 +77,7 @@ class Order:
     level_qty: float = 0.0         # quantité affichée à notre prix au dernier événement
     traded: float = 0.0            # volume échangé à notre prix depuis le dernier événement du carnet
     cancel_ms: int | None = None   # annulation envoyée : l'ordre reste exécutable jusqu'à cette heure
+    got: float = 0.0               # volume échangé contre NOUS (au-delà de la file devant nous) : size_aware_fills
 
 
 class MicroTrader:
@@ -109,6 +113,16 @@ class MicroTrader:
 
     def pnl(self) -> float:
         return self.value() - (self.start_value if self.start_value is not None else self.cfg.capital)
+
+    def pnl_liquidation(self) -> float:
+        """Gain RÉEL si l'on arrêtait maintenant : le stock revendu (ou racheté) tout de suite au prix du marché,
+        donc au meilleur achat si on est long, à la meilleure vente si on est court, frais preneur payés.
+        pnl() valorise le stock au mid ; la différence est le coût de sortie (demi-écart + frais)."""
+        if self.book is None:
+            return 0.0
+        px = self.book["bid"] if self.q > 0 else self.book["ask"]
+        value = self.cash + self.q * px - abs(self.q) * px * self.cfg.taker_fee
+        return value - (self.start_value if self.start_value is not None else self.cfg.capital)
 
     def quotes(self) -> dict[str, float | None]:
         """Prix de l'ordre « courant » de chaque côté (dernier envoyé, non annulé)."""
@@ -275,8 +289,17 @@ class MicroTrader:
                 through = p < o.price - tk / 2 if side == "bid" else p > o.price + tk / 2
                 if self._same(p, o.price) and math.isfinite(o.ahead):
                     o.traded += trade["qty"]
-                    o.ahead -= trade["qty"]
-                if through or (math.isfinite(o.ahead) and o.ahead < 0):
+                    if self.cfg.size_aware_fills:            # la file devant nous passe d'abord, le reste est pour nous
+                        used = min(max(o.ahead, 0.0), trade["qty"])
+                        o.ahead -= used
+                        o.got += trade["qty"] - used
+                    else:
+                        o.ahead -= trade["qty"]
+                if self.cfg.size_aware_fills:
+                    done = math.isfinite(o.ahead) and o.got >= self.cfg.size * (1 - 1e-9)
+                else:
+                    done = math.isfinite(o.ahead) and o.ahead < 0
+                if through or done:                          # traversée : le niveau est épuisé, on est servi
                     out.append(self._fill(o, ts))
         return out
 
