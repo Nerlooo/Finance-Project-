@@ -1,0 +1,30 @@
+{
+  "policy": "v5b",
+  "symbol": "ADAUSDT",
+  "market": "futures",
+  "source": "wss://fstream.binance.com/public/stream?streams=adausdt@bookTicker + wss://fstream.binance.com/market/stream?streams=adausdt@aggTrade",
+  "t0_ms": 1796889425238,
+  "debut": "2026-12-10 08:57:05 CET",
+  "argent": "fictif, aucun ordre envoyé",
+  "notional_usdt": 50.0,
+  "config": {
+    "size": 381.534,
+    "inv_max_orders": 10,
+    "inv_soft_orders": 3,
+    "tick": 0.0001,
+    "fee": 0.0002,
+    "theta_out": 0.25,
+    "theta_in": 0.35,
+    "inv_penalty": 0.3,
+    "improve": true,
+    "queue_cancels": true,
+    "latency_ms": 100,
+    "capital": 10000.0,
+    "max_wait_s": 60.0,
+    "rate_tau_s": 60.0,
+    "improve_one_side": true
+  },
+  "executions": 7,
+  "pnl_final": -0.2798857117177249,
+  "fin": "2026-12-10 09:12:06 CET"
+}

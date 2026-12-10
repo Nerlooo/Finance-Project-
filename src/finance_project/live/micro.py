@@ -20,6 +20,20 @@ Exécutions simulées (prudentes) : file d'attente avec annulations au prorata (
 échangé à notre prix dépasse la quantité devant nous, ou quand une transaction passe au-delà de notre prix ;
 taille fixe ; frais maker « fee » sur chaque exécution. LATENCE : un ordre n'entre dans la file qu'après
 latency_ms, et un ordre annulé reste exécutable pendant latency_ms (on peut être servi au pire moment).
+
+v5b — deux règles de PRIORITÉ DANS LA FILE (désactivées par défaut, pour que les sessions v5 se rejouent à
+l'identique ; scripts/bot_micro.py les active) :
+
+6. `max_wait_s` : ne pas rejoindre (ou quitter) une file dont l'attente estimée dépasse max_wait_s
+   (quantité devant nous / volume échangé à ce prix par seconde, moyenne exponentielle sur rate_tau_s).
+   Raison : sur un actif grand tick, un ordre en fin de longue file n'est exécuté que quand tout le niveau est
+   balayé, donc juste avant un mouvement contre lui (Albers et al. 2025, Binance : −0,78 bp par exécution en fin
+   de file contre −0,06 bp en tête ; Moallemi & Yuan : la valeur de la place est du même ordre que l'écart).
+   Le côté qui RÉDUIT le stock n'est pas concerné : sinon le bot reste bloqué avec son stock quand le prix part
+   contre lui (session ADA du 10 décembre).
+7. `improve_one_side` : quand l'écart s'ouvre (≥ 2 ticks), améliorer CHAQUE côté séparément, en commençant
+   par le mieux protégé par le déséquilibre, tant que l'écart restant couvre les frais. Avec un écart de
+   2 ticks, un seul côté peut entrer : on devient PREMIER du nouveau niveau, la place qui a de la valeur.
 """
 from __future__ import annotations
 
@@ -45,6 +59,9 @@ class MicroConfig:
     queue_cancels: bool = True     # annulations au prorata (D15)
     latency_ms: int = 100          # délai d'arrivée d'un ordre ET d'une annulation (Paris -> serveurs Binance)
     capital: float = 10_000.0
+    max_wait_s: float | None = None  # v5b : attente maximale estimée dans la file (None = règle désactivée)
+    rate_tau_s: float = 60.0       # v5b : fenêtre (s) de la moyenne du volume échangé au meilleur prix
+    improve_one_side: bool = False  # v5b : améliorer côté par côté (premier du nouveau niveau)
 
 
 @dataclass
@@ -69,6 +86,9 @@ class MicroTrader:
         self.fills: list[dict] = []
         self.n_events = 0
         self.start_value = None
+        self.t_first = None                          # heure du premier événement (préchauffage du débit)
+        self.vol_acc = {"bid": 0.0, "ask": 0.0}      # volume échangé au meilleur prix, moyenne exponentielle
+        self.vol_ts = {"bid": None, "ask": None}
 
     # -------------------------------------------------------------- outils
     @property
@@ -101,8 +121,29 @@ class MicroTrader:
     def _same(self, a: float, b: float) -> bool:
         return abs(a - b) < self.cfg.tick / 2
 
+    def _decayed(self, side: str, ts: int) -> float:
+        last = self.vol_ts[side]
+        if last is None:
+            return 0.0
+        return self.vol_acc[side] * math.exp(-max(ts - last, 0) / (self.cfg.rate_tau_s * 1000))
+
+    def trade_rate(self, side: str, ts: int) -> float:
+        """Volume échangé par seconde au meilleur prix de ce côté (moyenne exponentielle sur rate_tau_s)."""
+        return self._decayed(side, ts) / self.cfg.rate_tau_s
+
+    def expected_wait_s(self, side: str, ts: int) -> float:
+        """Attente estimée avant exécution : quantité devant nous (ou toute la file si on la rejoint) / débit."""
+        b = self.book
+        best = b["bid"] if side == "bid" else b["ask"]
+        ahead = b["bid_qty"] if side == "bid" else b["ask_qty"]
+        for o in self.orders[side]:
+            if o.cancel_ms is None and self._same(o.price, best) and o.ahead is not None and math.isfinite(o.ahead):
+                ahead = max(o.ahead, 0.0)
+        rate = self.trade_rate(side, ts)
+        return ahead / rate if rate > 0 else (0.0 if ahead <= 0 else math.inf)
+
     # -------------------------------------------------------------- décisions
-    def _wanted(self) -> dict[str, float | None]:
+    def _wanted(self, ts: int = 0) -> dict[str, float | None]:
         """Prix voulu pour chaque côté (None = ne pas coter)."""
         c, b, i = self.cfg, self.book, self.imbalance()
         inv = self.q / (c.inv_soft_orders * c.size) if c.inv_soft_orders else 0.0
@@ -119,18 +160,35 @@ class MicroTrader:
                       (side == "ask" and self.q - c.size < -c.inv_max_orders * c.size - 1e-12)
             out[side] = None if (blocked or not self.active[side]) else (b["bid"] if side == "bid" else b["ask"])
         spread_ticks = round((b["ask"] - b["bid"]) / c.tick)
-        if c.improve and spread_ticks >= 2:
+        improved = {"bid": False, "ask": False}
+        if c.improve and spread_ticks >= 2 and c.improve_one_side:
+            # v5b : côté par côté, le mieux protégé d'abord ; chaque amélioration doit laisser un écart qui couvre
+            # les frais entre notre prix et le prix de l'autre côté (le nôtre s'il a déjà été amélioré)
+            px = {"bid": b["bid"], "ask": b["ask"]}
+            for side in sorted((s for s in ("bid", "ask") if out[s] is not None), key=lambda s: -signal[s]):
+                new = px[side] + c.tick if side == "bid" else px[side] - c.tick
+                lo, hi = (new, px["ask"]) if side == "bid" else (px["bid"], new)
+                if hi - lo > c.tick / 2 and (hi - lo) / self.mid > 2 * c.fee:
+                    px[side], out[side], improved[side] = new, new, True
+        elif c.improve and spread_ticks >= 2:
             gain = (b["ask"] - b["bid"] - 2 * c.tick) / self.mid   # améliorer seulement si l'écart couvre les frais
             if gain > 2 * c.fee:
                 if out["bid"] is not None:
-                    out["bid"] = b["bid"] + c.tick
+                    out["bid"], improved["bid"] = b["bid"] + c.tick, True
                 if out["ask"] is not None:
-                    out["ask"] = b["ask"] - c.tick
+                    out["ask"], improved["ask"] = b["ask"] - c.tick, True
+        if c.max_wait_s is not None and self.t_first is not None and ts - self.t_first >= c.rate_tau_s * 1000:
+            for side in ("bid", "ask"):                  # v5b : pas de fin de longue file (après préchauffage)
+                reduces = (side == "ask" and self.q > 1e-12) or (side == "bid" and self.q < -1e-12)
+                if reduces:
+                    continue                             # le côté qui vide le stock reste toujours en file
+                if out[side] is not None and not improved[side] and self.expected_wait_s(side, ts) > c.max_wait_s:
+                    out[side] = None
         return out
 
     def _requote(self, ts: int) -> None:
         lat = self.cfg.latency_ms
-        wanted = self._wanted()
+        wanted = self._wanted(ts)
         for side in ("bid", "ask"):
             w = wanted[side]
             cur = [o for o in self.orders[side] if o.cancel_ms is None]
@@ -176,6 +234,7 @@ class MicroTrader:
         self.n_events += 1
         if self.start_value is None:
             self.start_value = self.cash
+            self.t_first = ts
         self._housekeeping(ts)
         c = self.cfg
         for side in ("bid", "ask"):
@@ -202,6 +261,10 @@ class MicroTrader:
             return out
         self._housekeeping(ts)
         tk = self.cfg.tick
+        side_hit = "bid" if trade["buyer_maker"] else "ask"   # débit au meilleur prix (règle max_wait_s)
+        if self._same(trade["price"], self.book[side_hit]):
+            self.vol_acc[side_hit] = self._decayed(side_hit, ts) + trade["qty"]
+            self.vol_ts[side_hit] = ts
         for side in ("bid", "ask"):
             if trade["buyer_maker"] != (side == "bid"):
                 continue

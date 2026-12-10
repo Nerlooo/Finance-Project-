@@ -3,7 +3,7 @@
 Document de référence pour reprendre le travail : ce qui existe dans le dépôt, les choix arrêtés
 et ce que chaque tâche restante doit respecter. Mis à jour à chaque modification.
 
-**Dernière mise à jour :** 7 décembre 2026, correction des flux des contrats à terme (v5, scan).
+**Dernière mise à jour :** 10 décembre 2026, v5b (priorité dans la file) et scan par markout — détail pour Quentin : `docs/v5b_pour_quentin.md`.
 **Membres :** A = Quentin (marché et évaluation), B = Lorenzo (agent et entraînement).
 
 ---
@@ -29,6 +29,7 @@ docs/etat_du_projet.md                 ce document
 docs/integration_travaux_quentin.md    ce que le fil B reprend quand les livrables du fil A arrivent
 docs/p1-03_relecture.md                relecture P1-03 (env)
 docs/p1-04_relecture.md                relecture P1-04 (évaluation)
+docs/v5b_pour_quentin.md               v5b : recherche bibliographique, changements, résultats (note pour Quentin)
 src/finance_project/sim/stub.py        simulateur PROVISOIRE (à remplacer par sim/market.py, P1-02)
 src/finance_project/sim/adverse.py     v4 : sélection adverse + flux d'ordres informatif (hérite de stub)
 src/finance_project/live/micro.py      v5 : teneur de marché de microstructure, par événements, latence
@@ -47,13 +48,13 @@ scripts/fake_binance.py                faux flux au format Binance, pour tester 
 scripts/analyse_session.py             rejoue 6 bots sur une session réelle et décompose leur PnL (sélection adverse)
 scripts/train_v4.py                    v4 : `train --seed`, `select`, `eval --policy --cond` (parallélisable), `report`
 scripts/choisir_actif.py               classe les paires USDT de Binance (tick, écart, volume) pour la tenue de marché
-scripts/scan_marche.py                 mesure en direct (3 min) file, volume au meilleur prix, exécutions/min, signal, gain net
-scripts/bot_micro.py                   v5 : `live` (comptant ou futures, exécutions affichées), `replay`, `figure`
+scripts/scan_marche.py                 mesure en direct (3 min) file, exécutions/min, signal, tick relatif, markout à 5 s ; score en bp/min
+scripts/bot_micro.py                   v5 / v5b (`--policy`) : `live` (comptant ou futures), `replay` (autre bot possible), `figure`
 sessions_v5/                           sessions v5 enregistrées événement par événement
 sessions/20261206-162923_v3/           session réelle de 10 min (v3) + analyse.md, analyse.png, notes.md
 sessions/20261206-185921_v4_PEPEUSDT/  session réelle PEPE (v4) : 0 exécution, file d'attente ; notes.md
 sessions/                              sessions en direct enregistrées (sessions_test/ : hors Git)
-tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py, test_adverse.py, test_micro.py   63 tests
+tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py, test_adverse.py, test_micro.py   69 tests
 models/aleatoire/                      politique aléatoire (contrôle)
 models/v1/                             bot v1 (étiquette Git v1) ; seeds_summary.json = v1 sur 3 graines
 models/v2/                             bot v2 (étiquette Git v2) ; seed0/ seed1/ seed2/ + version retenue à la racine
@@ -85,6 +86,8 @@ figures/p1-03_politique_aleatoire.png
 | D16 | **v5 : stratégie de microstructure par événements** (pas d'apprentissage) : se place au meilleur prix et garde sa place ; retire un côté quand le déséquilibre des files I = q_bid/(q_bid+q_ask) passe sous 0,25 (achat) ou au-dessus de 0,75 (vente), le remet au-delà de 0,35 / 0,65 (hystérésis) ; seuils durcis au-delà de 3 ordres de stock, plafond 10 ordres ; améliore d'un tick si l'écart ≥ 2 ticks et couvre les frais | littérature : déséquilibre des files = prédicteur du prochain tick (Gould & Bonart), microprice (Stoikov), OFI (Cont, Kukanov, Stoikov) ; sessions réelles : décider à la seconde fait perdre la file (PEPE) et expose à la sélection adverse (BTC) |
 | D17 | **Latence simulée** (`latency_ms`, 100 par défaut) : un ordre n'entre dans la file qu'après la latence ; un ordre annulé reste exécutable pendant la latence | depuis Paris, les ordres mettent de l'ordre de 100 ms à atteindre Binance ; sans latence, la simulation serait trop optimiste |
 | D18 | **Frais réels par marché** : comptant 0,1 % par ordre (utilisateur standard), contrats à terme USDⓈ-M 0,02 % (maker) | v5 doit gagner après frais ; seuls les marchés où l'écart dépasse 2 × frais peuvent l'être |
+| D19 | **v5b : priorité dans la file** (`max_wait_s`, `improve_one_side`, désactivés dans `MicroConfig`, activés par `bot_micro.py --policy v5b`) : ne pas rejoindre / quitter une file dont l'attente estimée (devant nous / débit au meilleur prix, moyenne exp. 60 s) dépasse 60 s, sauf pour le côté qui réduit le stock ; quand l'écart s'ouvre, améliorer côté par côté (le mieux protégé d'abord) si l'écart restant couvre les frais | Albers et al. 2025 (Binance) : exécution en fin de file −0,78 bp contre −0,06 bp en tête ; Moallemi & Yuan : la place vaut l'ordre de l'écart. Désactivé par défaut pour rejouer les sessions v5 à l'identique |
+| D20 | **Choix de l'actif par markout** : score du scan = exécutions/min × (markout à 5 s − frais), et 0 si tick relatif ≤ 2 × frais | grand tick nécessaire (Dayri & Rosenbaum ; Wyart et al.) ; « écart − frais » ignorait la sélection adverse |
 | D12 | **Actions continues** (v3b) : `continuous_actions=True` → `Box(-1, 1, (2,))`, niveau = 2 + a ∈ [1, 3], pas d'action « ne pas coter » | P3-02 |
 
 ## 4. Contrat du simulateur (pour P1-02, `src/finance_project/sim/market.py`)
@@ -304,6 +307,20 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
   (volume à remesurer après correction).
 - Limite connue : un rejeu des sessions enregistrées à la seconde ne permet pas de juger v5 (ses ordres y restent
   figés une seconde) ; seules les sessions par événements comptent.
+
+## 10 octies. Bot v5b — priorité dans la file, choix de l'actif par markout (10 décembre)
+
+- Recherche bibliographique et détail des changements : `docs/v5b_pour_quentin.md`. Décisions D19, D20.
+- Scan du 10 décembre (3 min, 24 marchés) : **seul ADAUSDT futures** a un score positif (tick 7,6 bp, markout
+  +3,8 bp, +1,8 bp par exécution après frais, ~0,1–0,2 exécution/min) ; PEPE comptant a un bon markout (+13,8 bp)
+  mais une file de 175 000 USDT qui ne tourne pas. Sur les petits ticks, markout ≈ 0 ou négatif.
+- Correctif : le scan n'affichait aucune paire au comptant (`stream.binance.com:9443` injoignable, échec pris pour
+  la fin de l'écoute) ; adresse de secours `data-stream.binance.vision`.
+- Session réelle ADAUSDT futures (15 min, `sessions_v5/20261210-085705_v5b_futures_ADAUSDT/`) : la 1re version de
+  v5b a fini à −0,28 USDT, bloquée avec son stock (la règle d'attente coupait aussi la vente) → **exception : le côté
+  qui réduit le stock reste toujours en file** (D19). Rejeu des mêmes événements : v5 46 exéc., −0,12 USDT ;
+  v5b 60 s 12 exéc., stock 0, +0,03 ; v5b 300 s 41 exéc., +0,18 (gros stock). Une session : pas de conclusion.
+- Point ouvert : le seuil `--wait` (60 s) est à régler par rejeu sur plusieurs sessions ADA futures.
 
 ## 11. Ce que les tâches restantes doivent en tenir compte
 

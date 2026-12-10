@@ -1,10 +1,15 @@
-"""v5 — Le teneur de marché de microstructure, en direct sur Binance avec de l'argent fictif.
+"""v5 / v5b — Le teneur de marché de microstructure, en direct sur Binance avec de l'argent fictif.
+
+v5b (par défaut) = v5 + priorité dans la file : ne pas attendre en fin de longue file (--wait, en s) et
+entrer seul, en tête, dans un écart qui s'ouvre (amélioration côté par côté). --policy v5 pour l'ancien bot.
 
     uv run python scripts/scan_marche.py                                   # 1) choisir la paire (3 min)
+    uv run python scripts/bot_micro.py live --symbol ADAUSDT --market futures --plot
     uv run python scripts/bot_micro.py live --symbol 1000PEPEUSDT --market futures --fee 0.0002 --plot
     uv run python scripts/bot_micro.py live --symbol DOGEUSDT --fee 0.001 --minutes 10
     uv run python scripts/bot_micro.py replay sessions_v5/<dossier>        # rejeu hors connexion, identique
     uv run python scripts/bot_micro.py replay sessions_v5/<dossier> --latency 300 --fee 0.001   # autre hypothèse
+    uv run python scripts/bot_micro.py replay sessions_v5/<dossier> --policy v5b --wait 30      # autre bot
     uv run python scripts/bot_micro.py figure sessions_v5/<dossier>
 
 Chaque exécution s'affiche dès qu'elle a lieu. Aucun ordre réel n'est envoyé, aucune clé n'est utilisée.
@@ -22,6 +27,15 @@ from pathlib import Path
 import numpy as np
 
 from finance_project.live.micro import MicroConfig, read_events, replay_events, run_live, stream_urls
+
+POLICIES = ("v5", "v5b")
+
+
+def policy_options(policy: str, wait: float | None) -> dict:
+    """Réglages propres à chaque version : v5b active les règles de priorité dans la file."""
+    if policy == "v5":
+        return {"max_wait_s": None, "improve_one_side": False}
+    return {"max_wait_s": 60.0 if wait is None else wait, "improve_one_side": True}
 
 STATUS_FIELDS = ["t", "mid", "bid_quote", "ask_quote", "best_bid", "best_ask", "imbalance", "q", "pnl", "fills"]
 
@@ -110,7 +124,7 @@ def figure(folder: Path):
     ax = fig.subplots(3, 1, sharex=True, gridspec_kw={"height_ratios": [2.2, 1, 1]})
     draw(ax, rows, fills, meta["t0_ms"])
     src = "Binance" if "binance" in meta["source"] else "FLUX SIMULÉ (test)"
-    fig.suptitle(f"Bot v5 en direct sur {src} {meta['symbol']} ({meta['market']}), argent fictif — "
+    fig.suptitle(f"Bot {meta.get('policy', 'v5')} en direct sur {src} {meta['symbol']} ({meta['market']}), argent fictif — "
                  f"{len(fills)} exécutions, PnL final {float(rows[-1]['pnl']):+.3f} USDT (frais {meta['config']['fee'] * 1e4:g} bp)",
                  fontsize=10)
     fig.tight_layout()
@@ -161,6 +175,8 @@ def main():
     lv.add_argument("--notional", type=float, default=50.0, help="taille d'un ordre en USDT")
     lv.add_argument("--fee", type=float, default=None, help="frais maker (défaut : 0,001 comptant, 0,0002 futures)")
     lv.add_argument("--latency", type=int, default=100, help="latence en ms (ordre et annulation)")
+    lv.add_argument("--policy", default="v5b", choices=POLICIES)
+    lv.add_argument("--wait", type=float, default=None, help="v5b : attente maximale estimée dans la file, en s (60)")
     lv.add_argument("--plot", action="store_true")
     lv.add_argument("--url", default=None, help="flux websocket de test (scripts/fake_binance.py)")
     lv.add_argument("--out", default="sessions_v5")
@@ -168,6 +184,8 @@ def main():
     rp.add_argument("folder")
     rp.add_argument("--fee", type=float, default=None)
     rp.add_argument("--latency", type=int, default=None)
+    rp.add_argument("--policy", default=None, choices=POLICIES, help="rejouer avec un autre bot que celui de la session")
+    rp.add_argument("--wait", type=float, default=None)
     rp.add_argument("--quiet", action="store_true")
     fg = sub.add_parser("figure")
     fg.add_argument("folder")
@@ -177,17 +195,17 @@ def main():
         sym = a.symbol.upper()
         fee = a.fee if a.fee is not None else (0.0002 if a.market == "futures" else 0.001)
         tick = 0.01 if a.url else exchange_tick(sym, a.market)
-        cfg = MicroConfig(tick=tick, fee=fee, latency_ms=a.latency)
+        cfg = MicroConfig(tick=tick, fee=fee, latency_ms=a.latency, **policy_options(a.policy, a.wait))
         groups = [[a.url]] if a.url else stream_urls(sym, a.market)
-        folder = Path(a.out) / f"{time.strftime('%Y%m%d-%H%M%S')}_v5_{a.market}_{sym}"
+        folder = Path(a.out) / f"{time.strftime('%Y%m%d-%H%M%S')}_{a.policy}_{a.market}_{sym}"
         t0 = int(time.time() * 1000)
-        meta = {"policy": "v5", "symbol": sym, "market": a.market, "source": " + ".join(g[0] for g in groups), "t0_ms": t0,
+        meta = {"policy": a.policy, "symbol": sym, "market": a.market, "source": " + ".join(g[0] for g in groups), "t0_ms": t0,
                 "debut": time.strftime("%Y-%m-%d %H:%M:%S %Z"), "argent": "fictif, aucun ordre envoyé",
                 "notional_usdt": a.notional}
         unit = sym[:-4]
         print(f"Session : {folder}\n{sym} ({a.market}) · tick {tick:g} · ordres de {a.notional:g} USDT · frais maker "
-              f"{fee * 1e4:g} bp · latence {a.latency} ms · {a.minutes:g} min. Ctrl+C pour arrêter.")
-        rows, plot = [], (LivePlot(f"Bot v5 en direct — {sym} ({a.market}), argent fictif") if a.plot else None)
+              f"{fee * 1e4:g} bp · latence {a.latency} ms · {a.policy} · {a.minutes:g} min. Ctrl+C pour arrêter.")
+        rows, plot = [], (LivePlot(f"Bot {a.policy} en direct — {sym} ({a.market}), argent fictif") if a.plot else None)
         if plot:
             plot.t0_ms = t0
         seen = [0]
@@ -229,10 +247,12 @@ def main():
             conf["fee"] = a.fee
         if a.latency is not None:
             conf["latency_ms"] = a.latency
+        if a.policy is not None or a.wait is not None:
+            conf.update(policy_options(a.policy or meta.get("policy", "v5"), a.wait))
         unit = meta["symbol"][:-4]
         tr = replay_events(folder, MicroConfig(**conf), on_fill=None if a.quiet else (lambda f: print(fill_line(f, unit))))
         print("\nRejeu : " + summary(tr, unit))
-        if a.fee is None and a.latency is None and "pnl_final" in meta:
+        if a.fee is None and a.latency is None and a.policy is None and a.wait is None and "pnl_final" in meta:
             print("Identique à la session en direct :", "oui" if abs(tr.pnl() - meta["pnl_final"]) < 1e-9
                   and len(tr.fills) == meta["executions"] else "NON")
     else:

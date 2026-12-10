@@ -9,9 +9,15 @@ Critères, calculés sur les données publiques (sans clé) :
     tick_bps     tick / prix, en points de base (1 bp = 0,01 %)
     spread_bps   écart actuel / prix, en bp
     volume       volume des 24 dernières heures, en USDT
-    score        spread_bps × log10(volume) parmi les paires assez liquides (≥ --min-volume)
+    net_bps      tick_bps − 2 × frais maker (--fee-bp) : gain d'un aller-retour à un tick d'écart, frais payés
+    score        (spread_bps − 2 × frais) × log10(volume) parmi les paires assez liquides (≥ --min-volume)
+                 dont le tick couvre les frais (net_bps > 0) ; 0 sinon
 
-Usage : uv run python scripts/choisir_actif.py [--min-volume 20e6] [--top 20]
+Frais par défaut : 2 bp (maker des contrats à terme USDⓈ-M) ; --fee-bp 10 pour le comptant. Un tick qui ne couvre
+pas deux fois les frais ne laisse aucun gain, quel que soit le volume (Albers et al. 2025 : les frais sont le premier
+obstacle de la tenue de marché sur Binance). Étape suivante : scripts/scan_marche.py mesure exécutions et markout.
+
+Usage : uv run python scripts/choisir_actif.py [--min-volume 20e6] [--top 20] [--fee-bp 2]
 Écrit aussi actifs_classement.csv. Les grands écarts ont une contrepartie : volatilité et mouvements brusques.
 """
 import argparse
@@ -36,7 +42,7 @@ def get(path: str):
     raise SystemExit(f"Binance injoignable ({type(err).__name__}: {err})")
 
 
-def rank(info: dict, tickers: list, books: list, min_volume: float) -> list[dict]:
+def rank(info: dict, tickers: list, books: list, min_volume: float, fee_bp: float = 2.0) -> list[dict]:
     meta = {}
     for s in info["symbols"]:
         if s.get("status") != "TRADING" or s.get("quoteAsset") != "USDT" or s.get("baseAsset") in STABLES:
@@ -59,31 +65,36 @@ def rank(info: dict, tickers: list, books: list, min_volume: float) -> list[dict
         r = {"symbol": sym, "prix": mid, "tick": meta[sym], "tick_bps": meta[sym] / mid * 1e4,
              "spread_bps": (ask - bid) / mid * 1e4, "volume_usdt": vol.get(sym, 0.0)}
         r["liquide"] = r["volume_usdt"] >= min_volume
-        r["score"] = r["spread_bps"] * math.log10(max(r["volume_usdt"], 10)) if r["liquide"] else 0.0
+        r["net_bps"] = r["tick_bps"] - 2 * fee_bp
+        ok = r["liquide"] and r["net_bps"] > 0
+        r["score"] = (r["spread_bps"] - 2 * fee_bp) * math.log10(max(r["volume_usdt"], 10)) if ok else 0.0
         rows.append(r)
-    return sorted(rows, key=lambda r: (r["liquide"], r["score"]), reverse=True)
+    return sorted(rows, key=lambda r: (r["liquide"], r["score"], r["tick_bps"]), reverse=True)
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--min-volume", type=float, default=20e6, help="volume 24 h minimum, en USDT")
     p.add_argument("--top", type=int, default=20)
+    p.add_argument("--fee-bp", type=float, default=2.0, help="frais maker par ordre, en bp (2 futures, 10 comptant)")
     a = p.parse_args()
     rows = rank(get("/api/v3/exchangeInfo?permissions=SPOT"), get("/api/v3/ticker/24hr"),
-                get("/api/v3/ticker/bookTicker"), a.min_volume)
+                get("/api/v3/ticker/bookTicker"), a.min_volume, a.fee_bp)
     with open("actifs_classement.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, list(rows[0]))
         w.writeheader()
         w.writerows(rows)
-    print(f"{'paire':14s} {'prix':>12s} {'tick (bp)':>10s} {'écart (bp)':>11s} {'volume 24h (M USDT)':>20s}")
+    print(f"{'paire':14s} {'prix':>12s} {'tick (bp)':>10s} {'écart (bp)':>11s} {'net (bp)':>9s} {'volume 24h (M USDT)':>20s}")
     for r in [r for r in rows if r["liquide"]][:a.top]:
-        print(f"{r['symbol']:14s} {r['prix']:>12.6g} {r['tick_bps']:>10.2f} {r['spread_bps']:>11.2f} {r['volume_usdt'] / 1e6:>20.1f}")
+        flag = "" if r["net_bps"] > 0 else "  tick < 2 × frais"
+        print(f"{r['symbol']:14s} {r['prix']:>12.6g} {r['tick_bps']:>10.2f} {r['spread_bps']:>11.2f} {r['net_bps']:>9.2f}"
+              f" {r['volume_usdt'] / 1e6:>20.1f}{flag}")
     btc = next((r for r in rows if r["symbol"] == "BTCUSDT"), None)
     if btc:
         print(f"\nRéférence BTCUSDT : tick {btc['tick_bps']:.4f} bp, écart {btc['spread_bps']:.4f} bp, "
               f"volume {btc['volume_usdt'] / 1e6:.0f} M USDT")
     print("\nClassement complet : actifs_classement.csv. Pour lancer une session : "
-          "uv run python scripts/paper_live.py live --symbol <PAIRE> --plot")
+          "uv run python scripts/scan_marche.py, puis scripts/bot_micro.py live --symbol <PAIRE> [--market futures]")
 
 
 if __name__ == "__main__":

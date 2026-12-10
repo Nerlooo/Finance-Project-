@@ -118,3 +118,100 @@ def test_scan_statistiques():
     r = st.summary()
     assert r["signal_%"] == 100 and r["mouvements"] == 1
     assert r["vol_meilleur_usdt_min"] == 500 and r["net_bp"] < r["ecart_bp"]
+    # 5 s après chacune des 10 ventes à 100, le mid valait encore 99,5 (la hausse n'arrive qu'à 60 s) : + demi-écart
+    assert np.isclose(r["markout_bp"], (100 - 99.5) / 100 * 1e4, atol=0.01) and r["score"] > 0
+
+
+def test_scan_markout_negatif_si_le_prix_part_contre_le_teneur():
+    from scan_marche import Stats
+    st = Stats("futures", "XUSDT")
+    st.on_book(book(99, 10, 100, 10), 0.0)
+    st.on_trade({"price": 100.0, "qty": 1.0, "buyer_maker": False}, 0.5)  # il vend à 100…
+    st.on_book(book(101, 10, 102, 10), 1.0)              # … et le prix monte aussitôt
+    st.on_book(book(101, 10, 102, 10), 6.0)              # soldé au mid 101,5
+    r = st.summary()
+    assert np.isclose(r["markout_bp"], -150.0, atol=0.01) and r["score"] == 0.0
+
+
+def test_scan_markout_positif_et_filtre_du_tick():
+    from scan_marche import Stats
+    st = Stats("futures", "XUSDT", tick=1.0)             # tick 1 / 99,5 ≈ 100 bp > 2 × 2 bp
+    st.on_book(book(99, 10, 100, 10), 0.0)
+    st.on_trade({"price": 99.0, "qty": 1.0, "buyer_maker": True}, 1.0)   # le teneur de marché achète à 99
+    st.on_book(book(99, 10, 100, 10), 7.0)              # mid 99,5 après 6 s : + demi-écart
+    r = st.summary()
+    assert np.isclose(r["markout_bp"], 0.5 / 99 * 1e4, atol=0.01) and r["tick_ok"]
+    assert np.isclose(r["gain_exec_bp"], r["markout_bp"] - 2.0, atol=0.01) and r["score"] > 0
+    petit = Stats("spot", "YUSDT", tick=0.001)           # tick 0,1 bp < 2 × 10 bp : écarté
+    petit.on_book(book(99, 10, 100, 10), 0.0)
+    petit.on_trade({"price": 99.0, "qty": 1.0, "buyer_maker": True}, 1.0)
+    petit.on_book(book(99, 10, 100, 10), 7.0)
+    assert not petit.summary()["tick_ok"] and petit.summary()["score"] == 0.0
+
+
+# ---------------------------------------------------------------- v5b : priorité dans la file
+def test_v5b_ameliore_un_seul_cote_si_ecart_de_deux_ticks():
+    tr = MicroTrader(cfg(improve_one_side=True))
+    tr.on_book(book(98, 30, 100, 10), 0)                 # écart 2 ticks, I = 0,75 : l'achat est le mieux protégé
+    assert tr.quotes() == {"bid": 99, "ask": 100}       # premier du nouveau niveau à 99, vente au meilleur prix
+    assert tr.orders["bid"][0].ahead == 0.0
+    v5 = MicroTrader(cfg())
+    v5.on_book(book(98, 30, 100, 10), 0)                 # v5 : amélioration des deux côtés impossible, rien
+    assert v5.quotes() == {"bid": 98, "ask": 100}
+
+
+def test_v5b_amelioration_refusee_si_les_frais_ne_sont_pas_couverts():
+    tr = MicroTrader(cfg(improve_one_side=True, fee=0.006))   # 1 tick / 99 ≈ 1 % < 2 × 0,6 %
+    tr.on_book(book(98, 30, 100, 10), 0)
+    assert tr.quotes() == {"bid": 98, "ask": 100}
+
+
+def test_v5b_ameliore_les_deux_cotes_si_l_ecart_le_permet():
+    tr = MicroTrader(cfg(improve_one_side=True))
+    tr.on_book(book(96, 10, 100, 10), 0)
+    assert tr.quotes() == {"bid": 97, "ask": 99}
+
+
+def test_v5b_ne_rejoint_pas_une_file_trop_longue():
+    tr = MicroTrader(cfg(max_wait_s=10.0, rate_tau_s=1.0))
+    tr.on_book(book(99, 1000, 100, 1000), 0)
+    assert tr.quotes() == {"bid": 99, "ask": 100}        # préchauffage : la règle ne s'applique pas encore
+    for k in range(5):                                    # quelques unités/s échangées au meilleur achat
+        tr.on_trade(sell(99, 1), 200 * k + 100)
+    assert np.isclose(tr.orders["bid"][0].ahead, 995)
+    tr.on_book(book(99, 995, 100, 1000), 1000)          # 995 devant nous : des centaines de secondes d'attente
+    assert tr.expected_wait_s("bid", 1000) > 100
+    assert tr.quotes()["bid"] is None                    # on quitte la fin de file
+    assert tr.quotes()["ask"] is None                    # aucun échange à la vente : attente infinie
+    tr.on_book(book(99, 2, 100, 2), 1100)               # file achat courte : on y retourne
+    assert tr.quotes()["bid"] == 99 and tr.quotes()["ask"] is None
+
+
+def test_v5b_le_cote_qui_vide_le_stock_reste_en_file():
+    tr = MicroTrader(cfg(max_wait_s=10.0, rate_tau_s=1.0))
+    tr.on_book(book(99, 1, 100, 1), 0)
+    tr.on_trade(sell(99, 2), 100)                        # achat exécuté : stock +1
+    assert tr.q == 1
+    tr.on_book(book(99, 1000, 100, 1000), 2000)         # aucun débit à la vente : attente infinie
+    assert tr.expected_wait_s("ask", 2000) > 10
+    assert tr.quotes()["ask"] == 100                     # mais la vente vide le stock : gardée
+    sans_stock = MicroTrader(cfg(max_wait_s=10.0, rate_tau_s=1.0))
+    sans_stock.on_book(book(99, 1, 100, 1), 0)
+    sans_stock.on_book(book(99, 1000, 100, 1000), 2000)
+    assert sans_stock.quotes()["ask"] is None            # sans stock, la même vente est retirée
+
+
+def test_scan_intervalle_de_confiance_et_message_sans_candidat(capsys):
+    from scan_marche import Stats, show
+    st = Stats("futures", "XUSDT", tick=1.0)
+    st.on_book(book(99, 10, 100, 10), 0.0)
+    for k in range(4):                                    # 4 achats du teneur de marché à 99
+        st.on_trade({"price": 99.0, "qty": 1.0, "buyer_maker": True}, 1.0 + k)
+    st.on_book(book(98, 10, 99, 10), 7.0)                # 2 soldés au mid 99,5 (avant la baisse)…
+    st.on_book(book(98, 10, 99, 10), 9.0)                # … 2 au mid 98,5 : markout moyen 0, IC > 0
+    r = st.summary()
+    assert r["n_markout"] == 4 and abs(r["markout_bp"]) < 0.01 and r["ic_bp"] > 0
+    assert r["score"] == 0.0
+    show([r])
+    out = capsys.readouterr().out
+    assert "pas une panne" in out and "La moins mauvaise" in out and "XUSDT" in out
