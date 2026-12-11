@@ -1,0 +1,50 @@
+{
+  "name": "v0 naïf ±2, simulateur provisoire",
+  "n_episodes": 100,
+  "seeds": {
+    "first": 10000,
+    "last": 10099,
+    "count": 100
+  },
+  "env": {
+    "T": 1000,
+    "q_max": 0.02,
+    "phi": 5.0
+  },
+  "market": {
+    "simulateur": "StubMarketSim",
+    "sigma": 1.0,
+    "A": 1.0,
+    "k": 1.0,
+    "tick": 0.5,
+    "dt": 1.0,
+    "fee": 0.0,
+    "size": 0.001
+  },
+  "units": {
+    "pnl": "USDT",
+    "q": "BTC",
+    "sharpe": "par séance, non annualisé"
+  },
+  "bootstrap": {
+    "seed": 0,
+    "n_boot": 10000,
+    "level": 0.95
+  },
+  "pnl_mean": 0.637711,
+  "pnl_std": 0.335072,
+  "pnl_ci95": [
+    0.571717,
+    0.702307
+  ],
+  "sharpe_mean": 2.324168,
+  "sharpe_std": 1.311422,
+  "q_abs_max_mean": 0.01837,
+  "q_abs_max_worst": 0.02,
+  "q_abs_mean": 0.008229,
+  "trades_mean": 608.22,
+  "fill_rate": 0.307838,
+  "max_drawdown_mean": 0.246059,
+  "max_drawdown_worst": 0.835207,
+  "reward_mean": 0.130785
+}

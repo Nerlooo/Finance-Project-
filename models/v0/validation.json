@@ -1,0 +1,93 @@
+{
+  "1e-06": {
+    "reward_mean": 0.07029,
+    "pnl_mean": 0.580897,
+    "sharpe_mean": 2.140335,
+    "q_abs_mean": 0.008297,
+    "trades_mean": 604.36
+  },
+  "3.16e-06": {
+    "reward_mean": 0.07029,
+    "pnl_mean": 0.580897,
+    "sharpe_mean": 2.140335,
+    "q_abs_mean": 0.008297,
+    "trades_mean": 604.36
+  },
+  "1e-05": {
+    "reward_mean": 0.07029,
+    "pnl_mean": 0.580897,
+    "sharpe_mean": 2.140335,
+    "q_abs_mean": 0.008297,
+    "trades_mean": 604.36
+  },
+  "3.16e-05": {
+    "reward_mean": 0.223693,
+    "pnl_mean": 0.576576,
+    "sharpe_mean": 2.488915,
+    "q_abs_mean": 0.006845,
+    "trades_mean": 606.16
+  },
+  "0.0001": {
+    "reward_mean": 0.469181,
+    "pnl_mean": 0.593734,
+    "sharpe_mean": 4.216503,
+    "q_abs_mean": 0.003614,
+    "trades_mean": 600.43
+  },
+  "0.000316": {
+    "reward_mean": 0.555359,
+    "pnl_mean": 0.598467,
+    "sharpe_mean": 6.997727,
+    "q_abs_mean": 0.001906,
+    "trades_mean": 584.75
+  },
+  "0.001": {
+    "reward_mean": 0.563631,
+    "pnl_mean": 0.579044,
+    "sharpe_mean": 10.033978,
+    "q_abs_mean": 0.001139,
+    "trades_mean": 559.56
+  },
+  "0.00316": {
+    "reward_mean": 0.554898,
+    "pnl_mean": 0.564033,
+    "sharpe_mean": 11.803053,
+    "q_abs_mean": 0.000883,
+    "trades_mean": 544.5
+  },
+  "0.01": {
+    "reward_mean": 0.549655,
+    "pnl_mean": 0.557494,
+    "sharpe_mean": 12.308522,
+    "q_abs_mean": 0.000815,
+    "trades_mean": 540.36
+  },
+  "0.0316": {
+    "reward_mean": 0.548814,
+    "pnl_mean": 0.556361,
+    "sharpe_mean": 12.463895,
+    "q_abs_mean": 0.000798,
+    "trades_mean": 539.0
+  },
+  "0.1": {
+    "reward_mean": 0.548648,
+    "pnl_mean": 0.556147,
+    "sharpe_mean": 12.48826,
+    "q_abs_mean": 0.000794,
+    "trades_mean": 538.56
+  },
+  "0.316": {
+    "reward_mean": 0.548638,
+    "pnl_mean": 0.55613,
+    "sharpe_mean": 12.490077,
+    "q_abs_mean": 0.000793,
+    "trades_mean": 538.49
+  },
+  "1": {
+    "reward_mean": 0.548642,
+    "pnl_mean": 0.556133,
+    "sharpe_mean": 12.489659,
+    "q_abs_mean": 0.000793,
+    "trades_mean": 538.38
+  }
+}

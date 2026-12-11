@@ -160,6 +160,22 @@ def _round(x, nd=6):
     return x
 
 
+def market_info(u) -> dict:
+    """Simulateur et paramètres de marché (valeurs de base si marchés variés) : scripts/compare.py
+    s'en sert pour ne jamais comparer des résultats obtenus sur deux marchés différents.
+    Les metrics.json écrits avant le 11 décembre n'ont pas cette clé : ils viennent tous de StubMarketSim."""
+    sim, base = u.sim, getattr(u, "_base", {})
+    info = {"simulateur": type(sim).__name__}
+    for k in ("sigma", "A", "k", "tick", "dt", "fee", "size"):
+        if hasattr(sim, k):
+            info[k] = float(base.get(k, getattr(sim, k)))
+    if getattr(sim, "mid_path", None) is not None:
+        info["rejeu"] = True
+    if getattr(u, "randomize", None):
+        info["randomize"] = {k: [float(lo), float(hi)] for k, (lo, hi) in u.randomize.items()}
+    return info
+
+
 # ----------------------------------------------------------------------------- point d'entrée
 def evaluate(policy, env, seeds=None, out_dir=None, name: str = "", n_boot: int = 10_000,
              boot_seed: int | None = None) -> dict:
@@ -172,6 +188,7 @@ def evaluate(policy, env, seeds=None, out_dir=None, name: str = "", n_boot: int 
         "n_episodes": len(eps),
         "seeds": {"first": seeds[0], "last": seeds[-1], "count": len(seeds)},
         "env": {"T": u.T, "q_max": u.q_max, "phi": u.phi},
+        "market": market_info(u),
         "units": {"pnl": "USDT", "q": "BTC", "sharpe": "par séance, non annualisé"},
         "bootstrap": {"seed": boot_seed, "n_boot": n_boot, "level": 0.95},
         **aggregate(eps, boot_seed, n_boot),

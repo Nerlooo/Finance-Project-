@@ -11,6 +11,16 @@
     "q_max": 0.02,
     "phi": 45.0
   },
+  "market": {
+    "simulateur": "MarketSim",
+    "sigma": 10.9568,
+    "A": 1.0541,
+    "k": 0.14185,
+    "tick": 3.5,
+    "dt": 1.0,
+    "fee": 0.0,
+    "size": 0.001
+  },
   "units": {
     "pnl": "USDT",
     "q": "BTC",

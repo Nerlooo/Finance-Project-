@@ -1,0 +1,50 @@
+{
+  "name": "v0 naïf ±2, marché calibré",
+  "n_episodes": 100,
+  "seeds": {
+    "first": 10000,
+    "last": 10099,
+    "count": 100
+  },
+  "env": {
+    "T": 1000,
+    "q_max": 0.02,
+    "phi": 45.0
+  },
+  "market": {
+    "simulateur": "MarketSim",
+    "sigma": 10.9568,
+    "A": 1.0541,
+    "k": 0.14185,
+    "tick": 3.5,
+    "dt": 1.0,
+    "fee": 0.0,
+    "size": 0.001
+  },
+  "units": {
+    "pnl": "USDT",
+    "q": "BTC",
+    "sharpe": "par séance, non annualisé"
+  },
+  "bootstrap": {
+    "seed": 0,
+    "n_boot": 10000,
+    "level": 0.95
+  },
+  "pnl_mean": 4.705184,
+  "pnl_std": 3.574592,
+  "pnl_ci95": [
+    4.017496,
+    5.391439
+  ],
+  "sharpe_mean": 1.415111,
+  "sharpe_std": 1.001882,
+  "q_abs_max_mean": 0.01866,
+  "q_abs_max_worst": 0.02,
+  "q_abs_mean": 0.008967,
+  "trades_mean": 640.62,
+  "fill_rate": 0.325018,
+  "max_drawdown_mean": 3.127629,
+  "max_drawdown_worst": 8.400859,
+  "reward_mean": -0.526737
+}
