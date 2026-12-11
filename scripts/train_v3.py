@@ -28,6 +28,9 @@ from finance_project.agents import dqn as dqn_agent
 from finance_project.agents import ppo as ppo_agent
 from finance_project.agents.qlearning import QTablePolicy
 from finance_project.env.mm_env import ACTIONS, MarketMakingEnv
+from finance_project.env.mm_env import set_default_market
+
+set_default_market("provisoire")  # D25 : cette version a été entraînée et mesurée sur le simulateur provisoire
 from finance_project.eval.evaluate import evaluate, load_seeds
 
 OUT, OUT_B = Path("models/v3"), Path("models/v3b")

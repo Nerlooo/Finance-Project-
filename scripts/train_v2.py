@@ -22,6 +22,9 @@ import torch
 
 from finance_project.agents.dqn import DQNConfig, load, policy_grid, save_config, train
 from finance_project.env.mm_env import ACTIONS, MarketMakingEnv
+from finance_project.env.mm_env import set_default_market
+
+set_default_market("provisoire")  # D25 : cette version a été entraînée et mesurée sur le simulateur provisoire
 from finance_project.eval.evaluate import evaluate, load_seeds
 
 OUT = Path("models/v2")

@@ -66,6 +66,26 @@ ACTIONS.append((None, None))
 
 OBS_NAMES = ["q_norm", "time_left", "vol_rel", "imbalance", "trend"]
 
+# Marché utilisé quand on ne passe pas de simulateur (D25) : "calibre" (MarketSim, P1-02) ou "provisoire"
+# (StubMarketSim). Les scripts d'entraînement des versions déjà rangées fixent "provisoire" pour que
+# les relancer redonne leurs résultats au lieu de les écraser avec un autre marché.
+MARKETS = ("calibre", "provisoire")
+_default_market = "calibre"
+
+
+def set_default_market(name: str) -> None:
+    """Choisit le marché par défaut de MarketMakingEnv : "calibre" ou "provisoire"."""
+    global _default_market
+    if name not in MARKETS:
+        raise ValueError(f"marché inconnu : {name!r} (attendu : {', '.join(MARKETS)})")
+    _default_market = name
+
+
+def default_sim():
+    if _default_market == "calibre" and MARKET_FILE.exists():
+        return MarketSim.from_config()
+    return StubMarketSim()
+
 
 class MarketMakingEnv(gym.Env):
     metadata = {"render_modes": []}
@@ -83,7 +103,7 @@ class MarketMakingEnv(gym.Env):
     ):
         super().__init__()
         if sim is None:
-            sim = MarketSim.from_config() if MARKET_FILE.exists() else StubMarketSim()
+            sim = default_sim()
         self.sim = sim
         if phi is None:
             phi = getattr(sim, "phi_ref", None) or 5.0

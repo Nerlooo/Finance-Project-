@@ -163,3 +163,20 @@ def test_rejeu_dans_l_environnement():
     while not done:
         obs, _, done, _, info = env.step(4)
     assert info["t"] == n - 1 and -1 <= obs[3] <= 1
+
+
+def test_marche_par_defaut_reglable():
+    """D25 : les scripts des versions déjà rangées fixent le simulateur provisoire."""
+    import pytest
+    from finance_project.env import mm_env
+    from finance_project.sim.stub import StubMarketSim
+    try:
+        mm_env.set_default_market("provisoire")
+        env = mm_env.MarketMakingEnv()
+        assert isinstance(env.sim, StubMarketSim) and env.phi == 5.0
+        mm_env.set_default_market("calibre")
+        assert isinstance(mm_env.MarketMakingEnv().sim, MarketSim)
+        with pytest.raises(ValueError):
+            mm_env.set_default_market("binance")
+    finally:
+        mm_env.set_default_market("calibre")

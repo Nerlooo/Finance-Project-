@@ -11,6 +11,16 @@
     "q_max": 0.02,
     "phi": 5.0
   },
+  "market": {
+    "simulateur": "StubMarketSim",
+    "sigma": 1.0,
+    "A": 1.0,
+    "k": 1.0,
+    "tick": 0.5,
+    "dt": 1.0,
+    "fee": 0.0,
+    "size": 0.001
+  },
   "units": {
     "pnl": "USDT",
     "q": "BTC",

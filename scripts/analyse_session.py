@@ -42,7 +42,9 @@ def sim_gain_per_fill(n_episodes: int = 20) -> float:
     """Même mesure dans le simulateur d'entraînement (v3) : sans sélection adverse, elle est positive."""
     from finance_project.agents import ppo
     from finance_project.env.mm_env import MarketMakingEnv
-    m, env, out = ppo.load("models/v3/model.zip"), MarketMakingEnv(), []
+    from finance_project.sim.stub import StubMarketSim
+    # D25 : v3 a été entraîné sur le simulateur provisoire, on le mesure là
+    m, env, out = ppo.load("models/v3/model.zip"), MarketMakingEnv(sim=StubMarketSim()), []
     for s in range(10000, 10000 + n_episodes):
         o, _ = env.reset(seed=s)
         done = False
