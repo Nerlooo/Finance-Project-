@@ -71,3 +71,18 @@ voir `models/v1/seeds_summary.json`.)
 
 - Simulateur provisoire (`sim/stub.py`), frais 0.
 - Validation sur 30 graines pour choisir le point retenu : un peu de biais de sélection, sans effet sur le test.
+
+## Relecture (Quentin, 11 décembre, P3-01 étape 5)
+
+- Chiffres recalculés depuis `seed0/`, `seed1/`, `seed2/metrics.json` : moyennes et écarts types (écart type
+  d'échantillon, n − 1) de `seeds_summary.json` exacts. Le modèle rangé à la racine se réévalue à l'identique
+  (PnL 0,6003, Sharpe 4,84).
+- **Le gain sur v1 ne tient sur aucune graine**, pas seulement en moyenne : graine par graine, Sharpe v2
+  4,84 / 2,95 / 4,66 contre v1 5,91 / 6,91 / 5,85, et stock max plus gros sur les trois graines. La conclusion
+  « v2 ne bat pas v1 » est donc solide.
+- Le choix du point retenu se fait sur la validation, jamais sur le test : vérifié dans `train_v2.py`.
+- Les journaux TensorBoard (`runs/`) prévus par la fiche ne sont pas dans le dépôt ; les courbes de
+  validation de `learning_curve.png` les remplacent, ce qui suffit pour l'oral.
+- **Trouvé par P3-03 (chute de 1 %)** : v2 est **en moyenne à découvert**, −0,0017 BTC de stock signé moyen sur
+  les 100 graines de test (v1 : −0,0002). Pari directionnel caché : la chute lui « rapporte » +1,9 USDT en moyenne,
+  une hausse de 1 % lui coûterait autant. Voir `notebooks/03_robustesse.ipynb`, section 2.

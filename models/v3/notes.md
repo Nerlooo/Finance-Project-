@@ -82,3 +82,21 @@ Graphique : `robustesse.png`. Balayage de φ : `phi_sweep.png`. Courbes : `learn
 - Simulateur provisoire (`sim/stub.py`), frais 0, signaux de microstructure sans information.
 - 300 000 pas : la courbe de v3b monte encore en fin d'entraînement.
 - Sensibilité à la graine : à présenter avec la moyenne ± écart type, pas seulement la version retenue.
+
+## Relecture (Quentin, 11 décembre, P3-02 étape 5)
+
+- Configuration relue (`config.yaml`) : cohérente avec les notes (φ = 10, récompense normalisée, 4 × 1 024 pas,
+  marchés variés σ ∈ [0,5 ; 2], k ∈ [0,6 ; 1,6]). v3 et v3b se réévaluent à l'identique depuis les modèles rangés.
+- **Choix de φ** : critère correct. Les récompenses du balayage ne sont pas comparables entre elles (chacune
+  est calculée avec son propre φ) ; prendre le Sharpe comme critère, comme ici, est le bon choix.
+- **Mais le balayage n'a qu'une graine par φ**, alors que l'écart type du Sharpe entre graines est de 1,03.
+  L'écart entre φ = 5 (2,70) et φ = 10 (3,74) est du même ordre : φ = 10 est un choix raisonnable, pas un
+  résultat établi. À dire ainsi à l'oral, ou refaire le balayage sur 3 graines si le temps le permet.
+- **Courbes** (`learning_curve.png`) : très bruitées et non monotones (graine 0 tombe à −1,6 à 225 000 pas,
+  graine 1 atteint son meilleur point au dernier pas). Le choix du meilleur point de validation est donc
+  indispensable, et 300 000 pas ne suffisent pas à la graine 1 pour se stabiliser.
+- Garder la meilleure des 3 graines puis la mesurer sur le test est un peu optimiste ; les notes donnent
+  bien la moyenne sur 3 graines (5,00 ± 1,03), c'est elle qu'il faut citer en premier.
+- **Trouvé par P3-03 (chute de 1 %)** : **v3b est en moyenne à découvert** (−0,0015 BTC de stock signé moyen sur
+  les graines de test), v3 non (−0,0001). Même remarque que pour v2 : pari directionnel caché, sans effet sur
+  l'espérance dans un marché sans tendance mais visible dès qu'un choc arrive (`notebooks/03_robustesse.ipynb`).
