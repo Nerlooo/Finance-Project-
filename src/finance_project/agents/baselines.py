@@ -42,17 +42,23 @@ def naive(level: int):
 
 
 class AvellanedaStoikov:
-    def __init__(self, env, gamma: float):
+    def __init__(self, env, gamma: float, sigma: float | None = None, k: float | None = None):
+        """sigma, k : valeurs figées (P3-03, tests de stress : la formule garde ses paramètres calibrés et
+        ne voit pas que le marché a changé). None : lit ceux du simulateur à chaque pas."""
         self.env = env.unwrapped
         self.gamma = float(gamma)
+        self.sigma = None if sigma is None else float(sigma)
+        self.k = None if k is None else float(k)
 
     def quotes(self, obs) -> tuple[float, float]:
         """Décalages (δ_bid, δ_ask) en USDT, avant arrondi à la grille."""
         u, sim, g = self.env, self.env.sim, self.gamma
+        sigma = sim.sigma if self.sigma is None else self.sigma
+        k = sim.k if self.k is None else self.k
         q = float(obs[0]) * u.q_max / sim.size            # stock en ordres
         tau = float(obs[1]) * u.T * sim.dt                # temps restant, s
-        risk = g * sim.sigma ** 2 * tau
-        half = 0.5 * (risk + (2.0 / g) * math.log1p(g / sim.k))
+        risk = g * sigma ** 2 * tau
+        half = 0.5 * (risk + (2.0 / g) * math.log1p(g / k))
         skew = q * risk                                   # s − r
         return skew + half, -skew + half
 

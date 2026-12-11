@@ -152,9 +152,12 @@ Tous les chiffres actuels viennent de `stub.py`. Une fois `MarketSim` branché :
 
 ## 8. P3-03 — hors échantillon et stress
 
-- [ ] Les scénarios passent par les paramètres du simulateur (`fee=0.0002`, `sigma×2`, `k` ou `A` réduits),
-      pas par des changements dans `mm_env.py`.
-- [ ] v1, v2, v3 et v3b évalués dans tous les scénarios avec `evaluate()` et les mêmes graines de test.
+- [x] Les scénarios passent par les paramètres du simulateur (`fee=0.0002`, `sigma×2`, `A/2`), pas par des
+      changements dans `mm_env.py` ; la chute de 1 % enveloppe `sim.step` (`eval/robustness.py`, `add_shock`).
+- [x] v0 à v4 évalués dans tous les scénarios avec `evaluate()` et les mêmes graines de test ; le scénario de
+      référence redonne le registre au bit près (contrôlé dans le notebook).
+- [ ] Deuxième journée réelle : à télécharger depuis un PC (`load_binance_day`), puis
+      `scripts/robustesse.py --session ...` (le rejeu accepte aussi un `MarketData`).
 
 ---
 

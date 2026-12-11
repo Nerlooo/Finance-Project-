@@ -43,6 +43,7 @@ src/finance_project/live/micro.py      v5 : teneur de marché de microstructure,
 src/finance_project/env/mm_env.py      MarketMakingEnv (Gymnasium)            — P1-03 ✔
 src/finance_project/eval/evaluate.py   evaluate() commune à toutes les versions — P1-04 ✔
 src/finance_project/agents/baselines.py  bot v0 : naïf ±1, ±2, Avellaneda-Stoikov — P2-01 ✔
+src/finance_project/eval/robustness.py scénarios de stress, rejeu réel, stock au moment du choc — P3-03 ✔
 src/finance_project/eval/plots.py      trace, figure et animation d'un épisode — P2-04 ✔
 src/finance_project/agents/qlearning.py  bot v1 Q-learning                    — P2-02 ✔ (relu le 11 décembre)
 src/finance_project/agents/dqn.py      bot v2 DQN (Stable-Baselines3)          — P3-01 ✔
@@ -51,6 +52,7 @@ src/finance_project/live/paper.py      simulation en direct, argent fictif    �
 scripts/random_policy.py               10 épisodes aléatoires + figure
 scripts/train_v0.py                    v0 : règle γ (validation), évalue les 3 références ; `--marche provisoire|calibre`
 scripts/compare.py                     tableau de toutes les versions par marché ; `--regle A B` ; `--ecrire`
+scripts/robustesse.py                  P3-03 : version × scénario de stress + rejeu réel -> models/robustesse/resultats.json (reprend son cache)
 scripts/plot_episode.py                v0 contre v1 sur la même séance : figures/episode_v0_v1.png et .gif
 scripts/train_v1.py                    entraîne, évalue et range v1
 scripts/train_v2.py                    v2 : `train --seed s` (0, 1, 2) puis `report`
@@ -67,11 +69,12 @@ sessions/20261206-162923_v3/           session réelle de 10 min (v3) + analyse.
 sessions/20261206-185921_v4_PEPEUSDT/  session réelle PEPE (v4) : 0 exécution, file d'attente ; notes.md
 sessions/                              sessions en direct enregistrées (sessions_test/ : hors Git)
 tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py, test_adverse.py, test_micro.py,
-test_market.py, test_calibration.py, test_baselines.py, test_compare.py, test_plots.py              115 tests
+test_market.py, test_calibration.py, test_baselines.py, test_compare.py, test_plots.py              123 tests
 models/aleatoire/                      politique aléatoire (contrôle), simulateur provisoire
 models/aleatoire_calibre/              politique aléatoire (contrôle), marché calibré
 models/v0/                             références v0 sur le simulateur provisoire : naif_1/, naif_2/, avellaneda_stoikov/
 models/v0_calibre/                     références v0 sur le marché calibré
+models/robustesse/resultats.json      P3-03 : tableau version × scénario (lu par notebooks/03_robustesse.ipynb)
 models/v1_calibre/                     v1 réentraîné sur le marché calibré (train_v1.py --marche calibre)
 models/v1/                             bot v1 (étiquette Git v1) ; seeds_summary.json = v1 sur 3 graines
 models/v2/                             bot v2 (étiquette Git v2) ; seed0/ seed1/ seed2/ + version retenue à la racine
@@ -110,6 +113,7 @@ figures/p1-01_session.png, p1-01_execution.png  calibration
 | D22 | **Marchés variés relatifs** : les plages de `randomize` sont des **facteurs** de la valeur de base du simulateur (celle de sa création) | sur le marché calibré (σ = 10,96), des plages absolues (0,5 ; 2,0) auraient ramené σ à l'échelle du simulateur provisoire. Sur `StubMarketSim` (σ = k = 1), facteur = valeur : v3 et v4 sont inchangés au bit près |
 | D23 | **φ par marché** : `MarketMakingEnv(phi=None)` prend la clé `phi` de `configs/market.yaml` (**45**) avec `MarketSim`, et **5** avec `StubMarketSim` | φ = 45 redonne sur le marché calibré le même équilibre que φ = 5 sur le provisoire (pénalité = 88 % du PnL de (2,2)) ; avec φ = 5, la règle de décalage ne battait plus (2,2) en récompense |
 | D24 | **Simulateur par défaut = `MarketSim.from_config()`** ; `StubMarketSim` reste disponible et sert aux tests rapides et à reproduire v1–v4 | P1-02 ; liste d'intégration, section 3 |
+| D26 | **Tests de stress (P3-03)** : le marché est modifié après la création de l'environnement (σ_ref reste nominal, l'agent voit la volatilité monter) ; Avellaneda-Stoikov garde ses σ et k calibrés (`AvellanedaStoikov(env, γ, sigma=, k=)`) ; rejeu réel par épisodes de 300 s (`MarketSim(horizon=)`) | toutes les versions passent par les mêmes scénarios et graines ; le scénario de référence redonne le registre au bit près |
 | D25 | **Marché par défaut réglable** : `mm_env.set_default_market("provisoire" \| "calibre")`. `train_v2.py`, `train_v3.py`, `train_v4.py` et `analyse_session.py` fixent `"provisoire"` ; `train_v1.py` prend `--marche` (défaut `provisoire` → `models/v1/`, `calibre` → `models/v1_calibre/`) | relu le 11 décembre : depuis D24, relancer un script d'entraînement réentraînait sur le marché calibré et **écrasait** le dossier de la version d'origine. Vérifié : `train_v1.py` redonne la même table Q au bit près |
 | D12 | **Actions continues** (v3b) : `continuous_actions=True` → `Box(-1, 1, (2,))`, niveau = 2 + a ∈ [1, 3], pas d'action « ne pas coter » | P3-02 |
 
@@ -421,6 +425,11 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
 - Les chiffres de v1 à v4 viennent de `stub.py` ; le marché calibré est livré mais ces versions n'y sont pas
   encore réentraînées. La calibration repose sur 11 minutes de données : à refaire sur une journée complète.
 - Le bit de volatilité de v1 est inutile tant que σ est constant dans le simulateur.
+- **P3-03 (robustesse, `notebooks/03_robustesse.ipynb`)** : classement stable sous volatilité ×2 et liquidité ÷ 2 ;
+  **avec 0,02 % de frais, toutes les versions perdent** (−10 à −12 USDT par séance sur le provisoire, −1 à −2 sur le
+  calibré) ; la chute de 1 % révèle que **v2 et v3b sont en moyenne à découvert** (−0,0017 et −0,0015 BTC sur l'épisode),
+  pari directionnel caché ; rejeu de la session du 6 décembre : toutes positives, non départageables (une session de
+  11 minutes). **Reste** : deuxième journée réelle (Binance injoignable depuis l'espace d'exécution), P3-03 étape 1.
 - v0 livré : sur les deux simulateurs browniens, Avellaneda-Stoikov a le meilleur Sharpe. L'intérêt de
   l'apprentissage reste à montrer là où la formule perd ses hypothèses (simulateur adverse, rejeu réel) :
   évaluer v0 sur `AdverseMarketSim` et sur la session rejouée serait la comparaison la plus parlante.

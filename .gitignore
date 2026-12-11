@@ -25,3 +25,4 @@ sessions_test/
 # Sorties des outils de choix du marché (relancer pour les mettre à jour)
 scan_marche.csv
 actifs_classement.csv
+models/robustesse/cache/

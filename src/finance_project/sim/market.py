@@ -60,7 +60,8 @@ def load_phi(path: Path | str = MARKET_FILE) -> float | None:
 class MarketSim:
     def __init__(self, s0: float, sigma: float, A: float, k: float, tick: float,
                  dt: float = 1.0, fee: float = 0.0, size: float = 0.001,
-                 mid_path=None, imbalance_path=None, spread_path=None, random_start: bool = True):
+                 mid_path=None, imbalance_path=None, spread_path=None, random_start: bool = True,
+                 horizon: int | None = None):
         self.s0, self.sigma, self.A, self.k = float(s0), float(sigma), float(A), float(k)
         self.tick, self.dt, self.fee, self.size = float(tick), float(dt), float(fee), float(size)
         if mid_path is not None:
@@ -75,6 +76,9 @@ class MarketSim:
         self.imbalance_path = None if imbalance_path is None else np.nan_to_num(np.asarray(imbalance_path, float))
         self.spread_path = None if spread_path is None else np.asarray(spread_path, float)
         self.random_start = random_start
+        self.horizon = horizon         # rejeu : pas par épisode ; le départ tiré laisse alors `horizon` pas
+        if mid_path is not None and horizon is not None and horizon > len(mid_path) - 1:
+            raise ValueError(f"série trop courte : {len(mid_path)} prix pour un épisode de {horizon} pas")
         self.phi_ref = None            # φ recommandé, renseigné par from_config / replay
         self.reset(np.random.default_rng())
 
@@ -117,7 +121,8 @@ class MarketSim:
             self.mid = self.s0
             self.imbalance, self.spread = 0.0, self.tick
         else:
-            last = len(self.mid_path) - 2          # dernier départ qui laisse au moins un pas
+            # dernier départ qui laisse au moins un pas (ou `horizon` pas si on l'a donné)
+            last = len(self.mid_path) - 1 - (self.horizon or 1)
             self._pos = int(rng.integers(0, last + 1)) if self.random_start else 0
             self._sync_path()
 
