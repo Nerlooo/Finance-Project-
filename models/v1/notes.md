@@ -25,7 +25,8 @@ stabiliser sur les deux (récompense de validation 0,53 et 0,56).
 |---|---|---|---|---|---|---|---|
 | Aléatoire (contrôle) | 0,512 | [0,447 ; 0,574] | 1,80 | 0,0084 | 0,0183 | 0,264 | −0,009 |
 | **v1 Q-learning** | **0,609** | **[0,588 ; 0,630]** | **5,91** | **0,0026** | **0,0095** | **0,057** | **0,552** |
-| v0 (naïf, A-S) | à venir (P2-01) | | | | | | |
+| v0 naïf ±2 | 0,638 | [0,572 ; 0,702] | 2,32 | 0,0082 | 0,0184 | 0,246 | 0,131 |
+| v0 Avellaneda-Stoikov (γ = 0,001) | 0,580 | [0,569 ; 0,591] | 10,19 | 0,0011 | 0,0071 | 0,028 | 0,565 |
 
 ## Lecture
 
@@ -35,6 +36,14 @@ stabiliser sur les deux (récompense de validation 0,53 et 0,56).
   stock court → prix d'achat serré (1,2) ou (1,3) ; stock neutre → symétrique (2,2).
   C'est la logique du prix de réservation d'Avellaneda-Stoikov, retrouvée sans la formule.
 - Le bit de volatilité apporte peu : dans le simulateur provisoire, la volatilité est constante.
+- **Règle de passage (P2-03, `docs/protocole.md`)** : v1 remplace le naïf ±2 (Sharpe 5,91 > 2,32, stock plus
+  petit), mais **pas Avellaneda-Stoikov** (Sharpe 5,91 ≤ 10,19, stock max 0,0095 > 1,25 × 0,0071).
+  Explication : ce simulateur est exactement le modèle d'Avellaneda-Stoikov, dont la formule connaît σ et k ;
+  v1 ne voit que 30 cases. On garde v1 comme premier agent qui apprend.
+- Relecture du 11 décembre : une case de la carte contredit cette logique. « Très court, début, calme »
+  choisit (3,1), qui pousse à vendre alors que le bot est déjà court. Elle n'est visitée que 1,14 % du
+  temps et ses valeurs Q sont presque égales (0,0011 pour (3,1) contre −0,0008 pour (1,2)) : c'est du bruit
+  d'apprentissage, à dire à l'oral si la carte est montrée. Le seuil « peu visité » (1 %) pourrait passer à 2 %.
 
 ## Limites
 
