@@ -218,9 +218,15 @@ def main(argv=None):
 
     p = argparse.ArgumentParser(description="Évalue une politique sur les graines de test.")
     p.add_argument("--policy", choices=["random"], default="random")
-    p.add_argument("--out", default="models/aleatoire")
+    p.add_argument("--provisoire", action="store_true", help="simulateur provisoire (stub.py) au lieu du marché calibré")
+    p.add_argument("--out", default=None, help="défaut : models/aleatoire_calibre (ou models/aleatoire avec --provisoire)")
     a = p.parse_args(argv)
-    m = evaluate(RandomPolicy(), MarketMakingEnv(), out_dir=a.out, name="Aléatoire")
+    if a.provisoire:
+        from finance_project.sim.stub import StubMarketSim
+        env, out, name = MarketMakingEnv(sim=StubMarketSim()), a.out or "models/aleatoire", "Aléatoire"
+    else:
+        env, out, name = MarketMakingEnv(), a.out or "models/aleatoire_calibre", "Aléatoire (marché calibré)"
+    m = evaluate(RandomPolicy(), env, out_dir=out, name=name)
     print(json.dumps(m, indent=2, ensure_ascii=False))
 
 

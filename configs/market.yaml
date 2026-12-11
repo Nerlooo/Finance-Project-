@@ -1,0 +1,32 @@
+# Paramètres du marché simulé (P1-01), lus par MarketSim (P1-02) et MarketMakingEnv.
+# Produit par notebooks/01_calibration.ipynb : ne pas modifier à la main, relancer le notebook.
+# Unités : sigma en USDT/√s, A en 1/s, k en 1/USDT, tick (pas de la grille de cotation) en USDT,
+# dt en s, size en BTC, phi en USDT/BTC²/pas.
+
+s0: 46768.26
+sigma: 10.9568
+A: 1.0541
+k: 0.14185
+tick: 3.5            # ≈ 1/(2k) (D7) ; le tick de la bourse est exchange_tick
+dt: 1.0
+fee: 0.0             # frais maker nuls dans le modèle de base (D6)
+size: 0.001
+
+phi: 45.0            # même équilibre pénalité / gain d'écart que φ = 5 sur le simulateur provisoire (D8)
+fee_stress: 0.0002   # 0,02 % : scénario de stress (P3-03)
+exchange_tick: 0.01  # tick de cotation de BTCUSDT chez Binance
+
+source: "Binance BTCUSDT, session enregistrée 20261206-162923_v3 (bookTicker à la seconde + aggTrades)"
+date: "2026-12-11"
+
+diagnostics:
+  n_seconds: 660
+  n_trades: 25744
+  mid_first: 46768.26
+  mid_last: 46684.38
+  drift_usdt_per_s: -0.1273
+  sigma_over_sqrt_h: {1: 10.957, 5: 11.259, 10: 10.98, 30: 12.043}
+  spread_median: 0.01
+  fill_prob_levels_data: [0.475, 0.3247, 0.2124]
+  fill_prob_levels_model: [0.4735, 0.3233, 0.2116]
+  corr_imbalance_next_dmid: 0.2371

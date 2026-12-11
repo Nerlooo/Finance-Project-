@@ -1,0 +1,40 @@
+{
+  "name": "Aléatoire (marché calibré)",
+  "n_episodes": 100,
+  "seeds": {
+    "first": 10000,
+    "last": 10099,
+    "count": 100
+  },
+  "env": {
+    "T": 1000,
+    "q_max": 0.02,
+    "phi": 45.0
+  },
+  "units": {
+    "pnl": "USDT",
+    "q": "BTC",
+    "sharpe": "par séance, non annualisé"
+  },
+  "bootstrap": {
+    "seed": 0,
+    "n_boot": 10000,
+    "level": 0.95
+  },
+  "pnl_mean": 3.768639,
+  "pnl_std": 3.568948,
+  "pnl_ci95": [
+    3.057018,
+    4.469765
+  ],
+  "sharpe_mean": 1.266597,
+  "sharpe_std": 1.165337,
+  "q_abs_max_mean": 0.0183,
+  "q_abs_max_worst": 0.02,
+  "q_abs_mean": 0.008649,
+  "trades_mean": 599.41,
+  "fill_rate": 0.337037,
+  "max_drawdown_mean": 3.055914,
+  "max_drawdown_worst": 8.469086,
+  "reward_mean": -1.136119
+}

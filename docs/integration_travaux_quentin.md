@@ -5,7 +5,8 @@ Pour chaque livrable : ce qu'il faut vérifier, puis ce qu'il faut refaire dans 
 (fil B : environnement, évaluation commune, agents). Les décisions D1 à D9 sont celles de
 `docs/etat_du_projet.md`, section 3.
 
-**État au 6 décembre 2026 (après v4) :** aucun livrable de Quentin dans le dépôt. Tout tourne sur `sim/stub.py`.
+**État au 11 décembre 2026 :** P0-05, P1-01 et P1-02 intégrés (sections 1 à 3 cochées). `MarketSim` calibré est le
+simulateur par défaut ; v1 à v4 restent sur `sim/stub.py` en attendant leur réentraînement (section 4).
 
 ---
 
@@ -31,19 +32,20 @@ Pour chaque livrable : ce qu'il faut vérifier, puis ce qu'il faut refaire dans 
 | la limite d'inventaire ou la fin d'épisode | `env/mm_env.py` | blocs `bid_blocked/ask_blocked` et `terminated` ; `tests/test_env.py` |
 | T, q_max, φ | `env/mm_env.py` | valeurs par défaut de `__init__` |
 
-- [ ] mdp.md lu et conforme à D1–D9, ou écarts reportés dans le code
-- [ ] `uv run pytest` vert
+- [x] mdp.md lu et conforme à D1–D9, ou écarts reportés dans le code (aucun écart : mdp.md décrit le code)
+- [x] `uv run pytest` vert
 
 ## 2. P1-01 — `configs/market.yaml` (calibration)
 
 **Vérifier :**
-- [ ] Clés présentes : `s0, sigma, A, k, tick, dt, fee, size` (+ source et date).
-- [ ] Unités : `sigma` en USDT/√s, `k` en 1/USDT, `A` en 1/s.
-- [ ] **D7** : `tick` (pas de la grille) ≈ 1/(2k). Si Quentin a mis le tick de la bourse (0,01 ou 0,1),
+- [x] Clés présentes : `s0, sigma, A, k, tick, dt, fee, size` (+ source et date).
+- [x] Unités : `sigma` en USDT/√s, `k` en 1/USDT, `A` en 1/s.
+- [x] **D7** : `tick` (pas de la grille) ≈ 1/(2k). Si Quentin a mis le tick de la bourse (0,01 ou 0,1),
       le remplacer par 1/(2k) arrondi et garder l'autre sous `exchange_tick`.
-- [ ] **D6** : `fee: 0.0` ; la valeur 0,0002 sous `fee_stress`.
-- [ ] Test de cohérence rapide (doit donner : « rien » = 0 exactement, (2,2) légèrement positif,
-      règle « long → (3,1), court → (1,3) » meilleure que (2,2) en récompense) :
+- [x] **D6** : `fee: 0.0` ; la valeur 0,0002 sous `fee_stress`.
+- [x] Test de cohérence rapide (doit donner : « rien » = 0 exactement, (2,2) légèrement positif,
+      règle « long → (3,1), court → (1,3) » meilleure que (2,2) en récompense) — rempli avec φ = 45 (D23),
+      échouait avec φ = 5 ; refait dans la section 6 du notebook :
 
 ```bash
 uv run python -c "
@@ -65,19 +67,20 @@ pour cette calibration (même problème que D6/D7/D8) → ajuster `tick` puis φ
 ## 3. P1-02 — `src/finance_project/sim/market.py` (`MarketSim`)
 
 **Vérifier le contrat** (`docs/etat_du_projet.md`, section 4) :
-- [ ] `reset(rng)` utilise le `rng` reçu pour tous les tirages (sinon les graines ne servent à rien).
-- [ ] `step(bid_level, ask_level)` accepte `None` et renvoie `bid_fill`, `ask_fill`, `fees`.
-- [ ] Attributs `mid, cash, q, value, imbalance, spread, tick, sigma, dt, size, A, k, fee`.
-- [ ] Ordre : exécutions au mid courant → frais → le mid bouge.
-- [ ] `q` arrondi à 9 décimales.
+- [x] `reset(rng)` utilise le `rng` reçu pour tous les tirages (sinon les graines ne servent à rien).
+- [x] `step(bid_level, ask_level)` accepte `None` et renvoie `bid_fill`, `ask_fill`, `fees`.
+- [x] Attributs `mid, cash, q, value, imbalance, spread, tick, sigma, dt, size, A, k, fee`.
+- [x] Ordre : exécutions au mid courant → frais → le mid bouge.
+- [x] `q` arrondi à 9 décimales.
 
 **Brancher :**
-- [ ] Dans `env/mm_env.py`, `__init__` : remplacer `StubMarketSim()` par défaut par
+- [x] Dans `env/mm_env.py`, `__init__` : remplacer `StubMarketSim()` par défaut par
       `MarketSim` construit depuis `configs/market.yaml`. **Garder `stub.py`** : les tests en ont besoin
       pour rester rapides et indépendants des données.
-- [ ] `uv run pytest` : les 8 tests de `test_env.py` doivent passer avec `MarketSim`
+- [x] `uv run pytest` : les 8 tests de `test_env.py` doivent passer avec `MarketSim`
       (au besoin, les paramétrer pour tourner sur les deux simulateurs).
-- [ ] Vitesse : ≥ 15 000 pas/s pour l'env complet (v1 = 1,5 M pas ; v2 = 3 × 300 000 pas).
+- [x] Vitesse : ≥ 15 000 pas/s pour l'env complet (v1 = 1,5 M pas ; v2 = 3 × 300 000 pas). Mesuré : 39 000 pas/s
+      (simulateur seul : 578 000 pas/s).
 - [ ] Si `MarketSim` rejoue une journée réelle : `spread` et `imbalance` deviennent informatifs →
       décider de remettre l'écart du marché dans l'état (D1). Si oui : `Box` à 6 variables,
       `discretize()` inchangé (il ne lit que les 3 premières), `check_env` à relancer.
@@ -86,8 +89,10 @@ pour cette calibration (même problème que D6/D7/D8) → ajuster `tick` puis φ
 
 Tous les chiffres actuels viennent de `stub.py`. Une fois `MarketSim` branché :
 
-- [ ] `uv run python scripts/random_policy.py` → nouvelle figure P1-03.
-- [ ] `uv run python -m finance_project.eval.evaluate --out models/aleatoire` → nouveau contrôle.
+- [x] `uv run python scripts/random_policy.py` → nouvelle figure P1-03 (`figures/p1-03_politique_aleatoire_calibre.png` ;
+      `--provisoire` refait l'ancienne).
+- [x] `uv run python -m finance_project.eval.evaluate` → nouveau contrôle dans `models/aleatoire_calibre/`
+      (`--provisoire` refait `models/aleatoire/` à l'identique, vérifié octet par octet).
 - [ ] `uv run python scripts/train_v1.py` → nouveau v1. **Vérifier la courbe d'apprentissage** :
   - si elle ne se stabilise plus : essayer dans l'ordre plus d'épisodes (2 000–3 000),
     `alpha_end` plus bas, γ entre 0,8 et 0,95 ;

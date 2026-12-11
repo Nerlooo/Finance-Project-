@@ -20,9 +20,14 @@ selon le MDP de docs/mdp.md (P0-05).
         V = cash + q * mid. Les frais sont déjà retirés du cash par le
         simulateur : ils sont donc inclus dans ΔV (ne pas les soustraire deux fois).
 
-    Marchés variés (P3-02) : randomize={"sigma": (lo, hi), "k": (lo, hi)} tire ces paramètres
-        (log-uniforme) à chaque reset, avec le générateur de l'épisode : reproductible par graine.
+    Marchés variés (P3-02) : randomize={"sigma": (lo, hi), "k": (lo, hi)} tire à chaque reset un
+        FACTEUR (log-uniforme) appliqué à la valeur de base du simulateur (celle de sa création), avec le
+        générateur de l'épisode : reproductible par graine. (0.5, 2.0) = de ÷2 à ×2 autour du marché calibré.
+        Sur le simulateur provisoire (σ = k = 1), facteur et valeur sont identiques : v3 et v4 inchangés.
         La volatilité de l'état est normalisée par sigma_ref (σ du simulateur à la création), fixe.
+
+    Simulateur par défaut : MarketSim calibré sur Binance (configs/market.yaml, P1-01 / P1-02).
+        φ par défaut : celui de configs/market.yaml (clé phi), sinon 5 (simulateur provisoire).
 
     Actions continues (v3b) : continuous_actions=True -> Box(-1, 1, (2,)), niveau = 2 + a dans [1, 3]
         (décalage = niveau × tick) ; pas d'action « ne pas coter ».
@@ -52,6 +57,7 @@ import gymnasium as gym
 import numpy as np
 from gymnasium import spaces
 
+from finance_project.sim.market import MARKET_FILE, MarketSim
 from finance_project.sim.stub import StubMarketSim
 
 # Table des actions : index -> (bid_ticks, ask_ticks) ; None = pas de cotation.
@@ -69,17 +75,23 @@ class MarketMakingEnv(gym.Env):
         sim=None,
         T: int = 1000,              # pas par épisode (1 000 s)
         q_max: float = 0.02,        # BTC, limite d'inventaire
-        phi: float = 5.0,           # USDT / BTC^2 / pas, aversion au stock (réglé en P3-02)
+        phi: float | None = None,   # USDT / BTC^2 / pas, aversion au stock ; None = celui du simulateur
         vol_window: int = 30,       # pas pour la volatilité récente
         trend_window: int = 10,     # pas pour la tendance courte
         randomize: dict | None = None,   # P3-02 : {"sigma": (min, max), "k": (min, max)}, tirés à chaque épisode
         continuous_actions: bool = False,  # P3-02 (v3b) : Box(-1, 1, (2,)) -> niveaux bid/ask continus dans [1, 3]
     ):
         super().__init__()
-        self.sim = sim if sim is not None else StubMarketSim()
-        self.T, self.q_max, self.phi = T, q_max, phi
+        if sim is None:
+            sim = MarketSim.from_config() if MARKET_FILE.exists() else StubMarketSim()
+        self.sim = sim
+        if phi is None:
+            phi = getattr(sim, "phi_ref", None) or 5.0
+        self.T, self.q_max, self.phi = T, q_max, float(phi)
         self.vol_window, self.trend_window = vol_window, trend_window
         self.randomize = dict(randomize) if randomize else None
+        # valeurs de base des paramètres tirés : les plages de randomize sont des facteurs de ces valeurs
+        self._base = {name: float(getattr(self.sim, name)) for name in (self.randomize or {})}
         self.continuous_actions = continuous_actions
         # Volatilité de référence FIXE pour normaliser l'état : si σ change d'un épisode à l'autre,
         # l'agent doit voir que le marché est plus ou moins agité (sinon vol_rel resterait ≈ 0).
@@ -96,7 +108,8 @@ class MarketMakingEnv(gym.Env):
         super().reset(seed=seed)          # initialise self.np_random avec la graine
         if self.randomize:                # marché tiré au hasard (log-uniforme), reproductible par graine
             for name, (lo, hi) in self.randomize.items():
-                setattr(self.sim, name, float(np.exp(self.np_random.uniform(np.log(lo), np.log(hi)))))
+                factor = float(np.exp(self.np_random.uniform(np.log(lo), np.log(hi))))
+                setattr(self.sim, name, self._base[name] * factor)
         self.sim.reset(self.np_random)    # le simulateur tire ses aléas du même générateur
         self.t = 0
         self.n_trades = 0

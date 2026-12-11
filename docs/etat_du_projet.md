@@ -3,7 +3,7 @@
 Document de référence pour reprendre le travail : ce qui existe dans le dépôt, les choix arrêtés
 et ce que chaque tâche restante doit respecter. Mis à jour à chaque modification.
 
-**Dernière mise à jour :** 10 décembre 2026, v5b (priorité dans la file) et scan par markout — détail pour Quentin : `docs/v5b_pour_quentin.md`.
+**Dernière mise à jour :** 11 décembre 2026, intégration du sprint 1 du fil A : MDP écrit (P0-05), marché calibré sur Binance (P1-01), simulateur `MarketSim` (P1-02), désormais simulateur par défaut. Précédente : 10 décembre, v5b — détail pour Quentin : `docs/v5b_pour_quentin.md`.
 **Membres :** A = Quentin (marché et évaluation), B = Lorenzo (agent et entraînement).
 
 ---
@@ -25,12 +25,17 @@ et ce que chaque tâche restante doit respecter. Mis à jour à chaque modificat
 
 ```
 configs/seeds.yaml                     graines fixes (test, validation, entraînement)
+configs/market.yaml                    marché calibré (P1-01) : s0, sigma, A, k, tick, dt, fee, size, phi + diagnostics
 docs/etat_du_projet.md                 ce document
+docs/mdp.md                            spécification du MDP (P0-05), conforme à D1–D9
 docs/integration_travaux_quentin.md    ce que le fil B reprend quand les livrables du fil A arrivent
 docs/p1-03_relecture.md                relecture P1-03 (env)
 docs/p1-04_relecture.md                relecture P1-04 (évaluation)
 docs/v5b_pour_quentin.md               v5b : recherche bibliographique, changements, résultats (note pour Quentin)
-src/finance_project/sim/stub.py        simulateur PROVISOIRE (à remplacer par sim/market.py, P1-02)
+src/finance_project/sim/market.py      MarketSim calibré, brownien ou rejeu d'une série réelle — P1-02 ✔ (simulateur par défaut)
+src/finance_project/sim/calibration.py estimation de σ, A, k, tick sur session enregistrée ou journée Binance — P1-01 ✔
+notebooks/01_calibration.ipynb         calibration commentée, figures p1-01_*, écrit configs/market.yaml — P1-01 ✔
+src/finance_project/sim/stub.py        simulateur PROVISOIRE, conservé : v1 à v4 ont été entraînés dessus
 src/finance_project/sim/adverse.py     v4 : sélection adverse + flux d'ordres informatif (hérite de stub)
 src/finance_project/live/micro.py      v5 : teneur de marché de microstructure, par événements, latence
 src/finance_project/env/mm_env.py      MarketMakingEnv (Gymnasium)            — P1-03 ✔
@@ -54,15 +59,18 @@ sessions_v5/                           sessions v5 enregistrées événement par
 sessions/20261206-162923_v3/           session réelle de 10 min (v3) + analyse.md, analyse.png, notes.md
 sessions/20261206-185921_v4_PEPEUSDT/  session réelle PEPE (v4) : 0 exécution, file d'attente ; notes.md
 sessions/                              sessions en direct enregistrées (sessions_test/ : hors Git)
-tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py, test_adverse.py, test_micro.py   74 tests
-models/aleatoire/                      politique aléatoire (contrôle)
+tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py, test_adverse.py, test_micro.py,
+test_market.py, test_calibration.py                                                                  96 tests
+models/aleatoire/                      politique aléatoire (contrôle), simulateur provisoire
+models/aleatoire_calibre/              politique aléatoire (contrôle), marché calibré
 models/v1/                             bot v1 (étiquette Git v1) ; seeds_summary.json = v1 sur 3 graines
 models/v2/                             bot v2 (étiquette Git v2) ; seed0/ seed1/ seed2/ + version retenue à la racine
 models/v3/                             bot v3 (étiquette v3) ; phi2/ phi5/ phi10/ (= graine 0), seed1/ seed2/, robustesse.png
 models/v3b/                            bot v3b, actions continues (étiquette v3b)
 models/v4/                             bot v4, simulateur adverse (étiquette v4) ; evals/, comparaison.png
 runs/                                  journaux TensorBoard (hors Git) : uv run tensorboard --logdir runs
-figures/p1-03_politique_aleatoire.png
+figures/p1-03_politique_aleatoire.png           simulateur provisoire ; _calibre.png : marché calibré
+figures/p1-01_session.png, p1-01_execution.png  calibration
 ```
 
 ## 3. Décisions de modélisation (à reporter dans `docs/mdp.md`, P0-05)
@@ -89,9 +97,16 @@ figures/p1-03_politique_aleatoire.png
 | D19 | **v5b : priorité dans la file** (`max_wait_s`, `improve_one_side`, désactivés dans `MicroConfig`, activés par `bot_micro.py --policy v5b`) : ne pas rejoindre / quitter une file dont l'attente estimée (devant nous / débit au meilleur prix, moyenne exp. 60 s) dépasse 60 s, sauf pour le côté qui réduit le stock ; quand l'écart s'ouvre, améliorer côté par côté (le mieux protégé d'abord) si l'écart restant couvre les frais | Albers et al. 2025 (Binance) : exécution en fin de file −0,78 bp contre −0,06 bp en tête ; Moallemi & Yuan : la place vaut l'ordre de l'écart. Désactivé par défaut pour rejouer les sessions v5 à l'identique |
 | D20 | **Choix de l'actif par markout** : score du scan = exécutions/min × (markout à 5 s − frais), et 0 si tick relatif ≤ 2 × frais | grand tick nécessaire (Dayri & Rosenbaum ; Wyart et al.) ; « écart − frais » ignorait la sélection adverse |
 | D21 | **Exécution selon la taille** (`size_aware_fills`, activé par `bot_micro.py live` ; `replay --size-fills` pour les anciennes sessions) : le volume échangé à notre prix sert d'abord la file devant nous ; le surplus s'accumule sur notre ordre, exécuté quand il couvre toute sa taille (ou si une transaction traverse notre prix). PnL « réel si tout revendu » (`pnl_liquidation`, frais preneur 0,05 % futures, 0,1 % comptant) affiché chaque seconde | l'ancienne règle exécutait tout l'ordre dès 1 unité au-delà de la file : négligeable à 50 USDT, trop optimiste pour de gros ordres (`--notional`) |
+| D22 | **Marchés variés relatifs** : les plages de `randomize` sont des **facteurs** de la valeur de base du simulateur (celle de sa création) | sur le marché calibré (σ = 10,96), des plages absolues (0,5 ; 2,0) auraient ramené σ à l'échelle du simulateur provisoire. Sur `StubMarketSim` (σ = k = 1), facteur = valeur : v3 et v4 sont inchangés au bit près |
+| D23 | **φ par marché** : `MarketMakingEnv(phi=None)` prend la clé `phi` de `configs/market.yaml` (**45**) avec `MarketSim`, et **5** avec `StubMarketSim` | φ = 45 redonne sur le marché calibré le même équilibre que φ = 5 sur le provisoire (pénalité = 88 % du PnL de (2,2)) ; avec φ = 5, la règle de décalage ne battait plus (2,2) en récompense |
+| D24 | **Simulateur par défaut = `MarketSim.from_config()`** ; `StubMarketSim` reste disponible et sert aux tests rapides et à reproduire v1–v4 | P1-02 ; liste d'intégration, section 3 |
 | D12 | **Actions continues** (v3b) : `continuous_actions=True` → `Box(-1, 1, (2,))`, niveau = 2 + a ∈ [1, 3], pas d'action « ne pas coter » | P3-02 |
 
-## 4. Contrat du simulateur (pour P1-02, `src/finance_project/sim/market.py`)
+## 4. Contrat du simulateur (`src/finance_project/sim/market.py`, livré le 11 décembre)
+
+`MarketSim` respecte ce contrat (`tests/test_market.py`). Constructeurs : `MarketSim.from_config(**surcharges)`
+(brownien calibré ; surcharges pour le stress, par ex. `fee=0.0002`, `sigma=2*σ`) et
+`MarketSim.replay(dossier_de_session | MarketData)` (rejeu d'une série réelle ; la série doit couvrir les T pas).
 
 L'environnement accepte n'importe quel simulateur passé par `MarketMakingEnv(sim=MarketSim(...))`
 qui respecte cette interface (celle de `sim/stub.py`) :
@@ -114,10 +129,19 @@ Points à respecter :
 - Reproductibilité : même `rng` → mêmes résultats (testé par `test_meme_graine_meme_episode`).
 - Les tests de `tests/test_env.py` doivent passer avec le nouveau simulateur.
 
-Paramètres provisoires de `stub.py` (à remplacer par la calibration P1-01) :
+Paramètres de `stub.py` (simulateur provisoire, conservés) :
 s0 = 96 000, σ = 1,0 USDT/√s, A = 1,0 /s, k = 1,0 /USDT, tick (pas de grille) = 0,5 USDT, dt = 1 s, fee = 0, size = 0,001 BTC.
 
-## 5. Calibration attendue (P1-01, `configs/market.yaml`)
+## 5. Calibration (P1-01, `configs/market.yaml`, livrée le 11 décembre)
+
+Source : session réelle BTCUSDT du 6 décembre 2026 (`sessions/20261206-162923_v3`, 660 s, 25 744 transactions) ;
+Binance n'était pas joignable depuis l'espace d'exécution. **s0 = 46 768,26 ; σ = 10,957 USDT/√s ; A = 1,054 /s ;
+k = 0,1419 /USDT ; tick = 3,5 USDT (= 1/(2k)) ; fee = 0 ; φ = 45.** Probabilité d'exécution aux niveaux 1, 2, 3 :
+mesurée 0,475 / 0,325 / 0,212, modèle 0,474 / 0,323 / 0,212. Contrôle de cohérence (validation) : rien = 0 ;
+(2,2) PnL 5,30, récompense 0,74 ; décalage PnL 4,69, récompense 3,87. À refaire sur une journée complète
+(dernière cellule du notebook) depuis un ordinateur connecté.
+
+Spécification d'origine :
 
 Clés attendues, mêmes noms que ci-dessus : `s0, sigma, A, k, tick, dt, fee, size`, plus la source et la date.
 - `sigma` en USDT/√s, `k` en 1/USDT, `A` en 1/s, mesurés sur la journée Binance.
@@ -176,6 +200,12 @@ m = evaluate(politique, MarketMakingEnv(), out_dir="models/v0/as", name="v0 Avel
 | **v3 PPO φ = 10 (graine 2, retenue)** | 0,594 | [0,574 ; 0,614] | **6,08** | **0,0024** | 0,0088 | 0,546 |
 | v3, moyenne 3 graines | 0,604 ± 0,014 | | 5,00 ± 1,03 | 0,0032 | 0,0108 | 0,511 ± 0,041 |
 | v3b PPO continu (1 graine) | **0,622** | [0,601 ; 0,643] | 5,82 | 0,0027 | 0,0095 | 0,564 |
+
+Marché calibré (P1-01), φ = 45 — **ne pas comparer aux lignes ci-dessus** (autre marché, autre échelle de PnL) :
+
+| Version | PnL moyen (USDT) | IC 95 % | Sharpe | \|q\| moyen | \|q\| max moyen | Récompense |
+|---|---|---|---|---|---|---|
+| Aléatoire (contrôle) | 3,769 | voir `models/aleatoire_calibre/metrics.json` | 1,27 | 0,0086 | | −1,136 |
 
 Marchés variés (mêmes 100 graines de test, σ et k tirés) — Sharpe : aléatoire 2,08 ; v1 6,21 ; v2 5,00 ;
 v3 6,39 ; v3b 6,41 (`models/v3/robustesse.png`). Toutes les récompenses ci-dessus sont calculées avec φ = 5.
@@ -328,11 +358,14 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
 
 ## 11. Ce que les tâches restantes doivent en tenir compte
 
-- **P0-05 (mdp.md)** : reprendre D1 à D9 tels quels.
-- **P1-01** : produire `configs/market.yaml` avec les clés de la section 5 ; respecter D6 et D7.
-- **P1-02** : `src/finance_project/sim/market.py`, classe `MarketSim` respectant la section 4 ;
-  quand elle existe, remplacer le simulateur par défaut dans `MarketMakingEnv.__init__`
-  (lecture de `configs/market.yaml`) et relancer `scripts/train_v1.py` pour mettre v1 à jour.
+- **P0-05, P1-01, P1-02 : faits** (11 décembre). Voir `docs/integration_travaux_quentin.md` pour ce qui reste
+  à refaire côté agent.
+- **Réentraîner sur le marché calibré** (versions `-calibre`) : `train_v1.py` et `train_v2.py` prennent φ = 45
+  automatiquement ; pour v3, **multiplier le balayage de φ par 9** (`sweep --phi 18`, `45`, `90` au lieu de 2, 5, 10) ;
+  v4 reste sur `AdverseMarketSim` (échelle du provisoire) tant qu'il n'est pas recalé.
+  Attention : les sous-commandes `report` réévaluent les modèles sur le simulateur par défaut ; les lancer
+  **après** le réentraînement, sinon un modèle du provisoire est évalué sur le marché calibré.
+- **Direct (P4-04)** : après réentraînement, `PaperConfig.grid_ratio` = tick/σ = 3,5/10,96 ≈ 0,32 (0,5 aujourd'hui).
 - **P2-01 (v0)** : `src/finance_project/agents/baselines.py`, politiques `obs -> action` :
   - naïf ±1 = action 0 ; naïf ±2 = action 4 (constantes) ;
   - A-S : q = obs[0]·q_max, T−t = obs[1]·T·dt ; r = s − q·γ·σ²·(T−t) ;
@@ -362,7 +395,8 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
 
 ## 12. Points ouverts
 
-- Simulateur réel (P1-02) et calibration (P1-01) pas encore livrés : tous les chiffres viennent de `stub.py`.
+- Les chiffres de v1 à v4 viennent de `stub.py` ; le marché calibré est livré mais ces versions n'y sont pas
+  encore réentraînées. La calibration repose sur 11 minutes de données : à refaire sur une journée complète.
 - Le bit de volatilité de v1 est inutile tant que σ est constant dans le simulateur.
 - Comparaison v1 / v2 / v3 contre v0 impossible tant que P2-01 n'est pas livré.
 - v3b n'a qu'une graine et sa courbe monte encore : plus de pas ou 3 graines si le temps le permet.
