@@ -124,28 +124,30 @@ Tous les chiffres actuels viennent de `stub.py`. Une fois `MarketSim` branché :
 
 ## 5. P2-01 — références v0 (`agents/baselines.py`, `models/v0/`)
 
-- [ ] Les politiques sont bien des fonctions `obs -> action` évaluées avec `evaluate()` sur les graines
+- [x] Les politiques sont bien des fonctions `obs -> action` évaluées avec `evaluate()` sur les graines
       de **test**, et γ d'A-S choisi sur les graines de **validation**.
-- [ ] Contrôle de la conversion A-S → niveaux : q = obs[0]·q_max, T−t = obs[1]·T·dt,
+- [x] Contrôle de la conversion A-S → niveaux (testé dans `tests/test_baselines.py`, signes compris) ; **écart :
+      le stock est compté en ordres (q/size), pas en BTC**, car la formule suppose une unité par exécution.
+      Spécification d'origine : q = obs[0]·q_max, T−t = obs[1]·T·dt,
       δ_bid = (s − r) + demi-écart, δ_ask = (r − s) + demi-écart, niveau = arrondi(δ/tick) borné à [1, 3].
       Erreur fréquente : signes de δ inversés → A-S achète quand il est déjà long.
-- [ ] Remplir la ligne v0 dans `models/v1/notes.md` → c'est le critère d'acceptation de P2-02
+- [x] Remplir la ligne v0 dans `models/v1/notes.md` → c'est le critère d'acceptation de P2-02
       (« v1 est comparé à v0 au registre »).
-- [ ] Si v1 < A-S : c'est un résultat acceptable (le site le prévoit), l'écrire dans les notes avec
+- [x] Si v1 < A-S : c'est un résultat acceptable (le site le prévoit), l'écrire dans les notes avec
       l'explication (état discrétisé à 30 cases, pas de σ ni de k dans l'état).
 
 ## 6. P2-03 — protocole et `scripts/compare.py` (à deux)
 
-- [ ] Contenu de `models/vX/` décidé : comparer avec ce que contient déjà `models/v1/`
+- [x] Contenu de `models/vX/` décidé : comparer avec ce que contient déjà `models/v1/`
       (config.yaml, q_table.npy, metrics.json, episodes.csv, notes.md, figures) et ajouter ce qui manque.
-- [ ] `compare.py` lit bien `models/aleatoire/` et `models/v1/` sans modification.
-- [ ] Règle de passage appliquée à v1 contre v0.
+- [x] `compare.py` lit bien `models/aleatoire/` et `models/v1/` sans modification.
+- [x] Règle de passage appliquée à v1 contre v0.
 
 ## 7. P2-04 — `plot_episode` (animation)
 
-- [ ] Pour l'appliquer à v1 : `QTablePolicy.load("models/v1/q_table.npy")` ; à v2 : `dqn.load("models/v2/model.zip")` ;
+- [x] Pour l'appliquer à v1 : `QTablePolicy.load("models/v1/q_table.npy")` ; à v2 : `dqn.load("models/v2/model.zip")` ;
       à v3 : `ppo.load("models/v3/model.zip")`. La démo finale (P4-01) est v0 contre v3.
-- [ ] Clés disponibles dans `info` : `t, mid, q, cash, pnl, n_trades, bid_fill, ask_fill, bid, ask,
+- [x] Clés disponibles dans `info` : `t, mid, q, cash, pnl, n_trades, bid_fill, ask_fill, bid, ask,
       bid_blocked, ask_blocked` ; prix cotés = mid − bid·tick et mid + ask·tick.
 
 ## 8. P3-03 — hors échantillon et stress

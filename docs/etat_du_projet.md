@@ -3,7 +3,7 @@
 Document de référence pour reprendre le travail : ce qui existe dans le dépôt, les choix arrêtés
 et ce que chaque tâche restante doit respecter. Mis à jour à chaque modification.
 
-**Dernière mise à jour :** 11 décembre 2026, intégration du sprint 1 du fil A : MDP écrit (P0-05), marché calibré sur Binance (P1-01), simulateur `MarketSim` (P1-02), désormais simulateur par défaut. Précédente : 10 décembre, v5b — détail pour Quentin : `docs/v5b_pour_quentin.md`.
+**Dernière mise à jour :** 11 décembre 2026 (après-midi), sprint 2 : références v0 (P2-01), protocole et `scripts/compare.py` (P2-03), visualisation d'un épisode (P2-04), relecture de v1 (P2-02). Matin : intégration du sprint 1 du fil A : MDP écrit (P0-05), marché calibré sur Binance (P1-01), simulateur `MarketSim` (P1-02), désormais simulateur par défaut. Précédente : 10 décembre, v5b — détail pour Quentin : `docs/v5b_pour_quentin.md`.
 **Membres :** A = Quentin (marché et évaluation), B = Lorenzo (agent et entraînement).
 
 ---
@@ -28,6 +28,8 @@ configs/seeds.yaml                     graines fixes (test, validation, entraîn
 configs/market.yaml                    marché calibré (P1-01) : s0, sigma, A, k, tick, dt, fee, size, phi + diagnostics
 docs/etat_du_projet.md                 ce document
 docs/mdp.md                            spécification du MDP (P0-05), conforme à D1–D9
+docs/protocole.md                      protocole de versionnage et règle de passage (P2-03)
+models/registre.md                     registre écrit par scripts/compare.py --ecrire
 docs/integration_travaux_quentin.md    ce que le fil B reprend quand les livrables du fil A arrivent
 docs/p1-03_relecture.md                relecture P1-03 (env)
 docs/p1-04_relecture.md                relecture P1-04 (évaluation)
@@ -40,11 +42,16 @@ src/finance_project/sim/adverse.py     v4 : sélection adverse + flux d'ordres i
 src/finance_project/live/micro.py      v5 : teneur de marché de microstructure, par événements, latence
 src/finance_project/env/mm_env.py      MarketMakingEnv (Gymnasium)            — P1-03 ✔
 src/finance_project/eval/evaluate.py   evaluate() commune à toutes les versions — P1-04 ✔
-src/finance_project/agents/qlearning.py  bot v1 Q-learning                    — P2-02 ✔
+src/finance_project/agents/baselines.py  bot v0 : naïf ±1, ±2, Avellaneda-Stoikov — P2-01 ✔
+src/finance_project/eval/plots.py      trace, figure et animation d'un épisode — P2-04 ✔
+src/finance_project/agents/qlearning.py  bot v1 Q-learning                    — P2-02 ✔ (relu le 11 décembre)
 src/finance_project/agents/dqn.py      bot v2 DQN (Stable-Baselines3)          — P3-01 ✔
 src/finance_project/agents/ppo.py      bots v3 / v3b PPO, marchés variés       — P3-02 ✔
 src/finance_project/live/paper.py      simulation en direct, argent fictif    — P4-04 ✔
 scripts/random_policy.py               10 épisodes aléatoires + figure
+scripts/train_v0.py                    v0 : règle γ (validation), évalue les 3 références ; `--marche provisoire|calibre`
+scripts/compare.py                     tableau de toutes les versions par marché ; `--regle A B` ; `--ecrire`
+scripts/plot_episode.py                v0 contre v1 sur la même séance : figures/episode_v0_v1.png et .gif
 scripts/train_v1.py                    entraîne, évalue et range v1
 scripts/train_v2.py                    v2 : `train --seed s` (0, 1, 2) puis `report`
 scripts/train_v3.py                    v3 : `sweep --phi` (2, 5, 10), `train --seed` (1, 2), `v3b`, `report`
@@ -60,9 +67,11 @@ sessions/20261206-162923_v3/           session réelle de 10 min (v3) + analyse.
 sessions/20261206-185921_v4_PEPEUSDT/  session réelle PEPE (v4) : 0 exécution, file d'attente ; notes.md
 sessions/                              sessions en direct enregistrées (sessions_test/ : hors Git)
 tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py, test_adverse.py, test_micro.py,
-test_market.py, test_calibration.py                                                                  96 tests
+test_market.py, test_calibration.py, test_baselines.py, test_compare.py, test_plots.py              114 tests
 models/aleatoire/                      politique aléatoire (contrôle), simulateur provisoire
 models/aleatoire_calibre/              politique aléatoire (contrôle), marché calibré
+models/v0/                             références v0 sur le simulateur provisoire : naif_1/, naif_2/, avellaneda_stoikov/
+models/v0_calibre/                     références v0 sur le marché calibré
 models/v1/                             bot v1 (étiquette Git v1) ; seeds_summary.json = v1 sur 3 graines
 models/v2/                             bot v2 (étiquette Git v2) ; seed0/ seed1/ seed2/ + version retenue à la racine
 models/v3/                             bot v3 (étiquette v3) ; phi2/ phi5/ phi10/ (= graine 0), seed1/ seed2/, robustesse.png
@@ -192,7 +201,9 @@ m = evaluate(politique, MarketMakingEnv(), out_dir="models/v0/as", name="v0 Avel
 | Version | PnL moyen (USDT) | IC 95 % | Sharpe | \|q\| moyen | \|q\| max moyen | Récompense |
 |---|---|---|---|---|---|---|
 | Aléatoire (contrôle) | 0,512 | [0,447 ; 0,574] | 1,80 | 0,0084 | 0,0183 | −0,009 |
-| v0 naïf ±1, ±2, A-S | à faire (P2-01) | | | | | |
+| v0 naïf ±1 | 0,457 | [0,393 ; 0,520] | 1,54 | 0,0089 | 0,0192 | −0,111 |
+| v0 naïf ±2 | 0,638 | [0,572 ; 0,702] | 2,32 | 0,0082 | 0,0184 | 0,131 |
+| **v0 Avellaneda-Stoikov (γ = 0,001)** | 0,580 | [0,569 ; 0,591] | **10,19** | **0,0011** | **0,0071** | **0,565** |
 | **v1 Q-learning** | 0,609 | [0,588 ; 0,630] | 5,91 | 0,0026 | 0,0095 | 0,552 |
 | v1, moyenne 3 graines | 0,609 ± 0,003 | | 6,22 ± 0,60 | 0,0025 | 0,0088 | 0,557 ± 0,010 |
 | v2 DQN (graine 0, retenue) | 0,600 | [0,575 ; 0,626] | 4,84 | 0,0032 | 0,0115 | 0,507 |
@@ -205,7 +216,13 @@ Marché calibré (P1-01), φ = 45 — **ne pas comparer aux lignes ci-dessus** (
 
 | Version | PnL moyen (USDT) | IC 95 % | Sharpe | \|q\| moyen | \|q\| max moyen | Récompense |
 |---|---|---|---|---|---|---|
-| Aléatoire (contrôle) | 3,769 | voir `models/aleatoire_calibre/metrics.json` | 1,27 | 0,0086 | | −1,136 |
+| Aléatoire (contrôle) | 3,769 | [3,057 ; 4,470] | 1,27 | 0,0086 | 0,0183 | −1,136 |
+| v0 naïf ±1 | 3,239 | [2,581 ; 3,904] | 1,00 | 0,0089 | 0,0189 | −1,830 |
+| v0 naïf ±2 | 4,705 | [4,017 ; 5,391] | 1,42 | 0,0090 | 0,0187 | −0,527 |
+| **v0 Avellaneda-Stoikov (γ = 3,2·10⁻⁵)** | 4,350 | [4,210 ; 4,491] | **6,00** | 0,0015 | 0,0083 | **4,140** |
+
+**Règle de passage (P2-03)** : v1 remplace le naïf ±2, pas Avellaneda-Stoikov ; aucune version apprise ne
+bat Avellaneda-Stoikov sur le simulateur provisoire, qui est exactement son modèle (`docs/protocole.md`, section 6).
 
 Marchés variés (mêmes 100 graines de test, σ et k tirés) — Sharpe : aléatoire 2,08 ; v1 6,21 ; v2 5,00 ;
 v3 6,39 ; v3b 6,41 (`models/v3/robustesse.png`). Toutes les récompenses ci-dessus sont calculées avec φ = 5.
@@ -398,5 +415,7 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
 - Les chiffres de v1 à v4 viennent de `stub.py` ; le marché calibré est livré mais ces versions n'y sont pas
   encore réentraînées. La calibration repose sur 11 minutes de données : à refaire sur une journée complète.
 - Le bit de volatilité de v1 est inutile tant que σ est constant dans le simulateur.
-- Comparaison v1 / v2 / v3 contre v0 impossible tant que P2-01 n'est pas livré.
+- v0 livré : sur les deux simulateurs browniens, Avellaneda-Stoikov a le meilleur Sharpe. L'intérêt de
+  l'apprentissage reste à montrer là où la formule perd ses hypothèses (simulateur adverse, rejeu réel) :
+  évaluer v0 sur `AdverseMarketSim` et sur la session rejouée serait la comparaison la plus parlante.
 - v3b n'a qu'une graine et sa courbe monte encore : plus de pas ou 3 graines si le temps le permet.

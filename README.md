@@ -25,7 +25,10 @@ Ajouter une dépendance : `uv add <paquet>` (jamais `pip install`), puis committ
 ```bash
 uv run python -m finance_project.eval.evaluate          # contrôle aléatoire sur les 100 graines de test
 uv run python scripts/random_policy.py                  # 10 épisodes aléatoires et leur figure
+uv run python scripts/train_v0.py                       # références v0 (naïf, Avellaneda-Stoikov) sur les deux marchés
 uv run python scripts/train_v1.py                       # entraîne, évalue et range le bot v1
+uv run python scripts/compare.py --regle v0/avellaneda_stoikov v1   # registre par marché + règle de passage
+uv run python scripts/plot_episode.py                   # v0 contre v1 sur la même séance (PNG + GIF)
 uv run python scripts/paper_live.py replay sessions/20261206-162923_v3 --speed 20 --plot   # démo hors connexion
 uv run --with nbconvert --with ipykernel jupyter nbconvert --execute --to notebook --inplace notebooks/01_calibration.ipynb
 ```
