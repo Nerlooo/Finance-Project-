@@ -21,6 +21,7 @@
 | v0_calibre/avellaneda_stoikov | v0 Avellaneda-Stoikov (γ = 3.2e-05), marché calibré | 4,350 | [4,210 ; 4,491] | 6,00 |  | 0,0015 | 0,0083 | 607 | 4,140 |
 | v0_calibre/naif_1 | v0 naïf ±1, marché calibré | 3,239 | [2,581 ; 3,904] | 1,00 |  | 0,0089 | 0,0189 | 939 | -1,830 |
 | v0_calibre/naif_2 | v0 naïf ±2, marché calibré | 4,705 | [4,017 ; 5,391] | 1,42 |  | 0,0090 | 0,0187 | 641 | -0,527 |
+| v1_calibre | v1 Q-learning (marché calibré) | 4,186 | [3,879 ; 4,514] | 3,29 |  | 0,0032 | 0,0110 | 562 | 3,356 |
 
 ### AdverseMarketSim — φ d'évaluation : 5
 

@@ -50,3 +50,5 @@ stabiliser sur les deux (récompense de validation 0,53 et 0,56).
 - Résultats obtenus sur le simulateur provisoire (`sim/stub.py`), pas encore sur la calibration réelle.
 - Une seule graine d'entraînement pour la version rangée (la deuxième donne un résultat proche).
 - Quelques cases rares (< 1 % des visites) ont une action peu fiable : affichées en blanc sur la carte.
+
+Réentraînement sur le marché calibré : `models/v1_calibre/notes.md` (Sharpe 3,29 ; bat le naïf ±2, pas Avellaneda-Stoikov).

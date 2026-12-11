@@ -27,6 +27,7 @@ uv run python -m finance_project.eval.evaluate          # contrôle aléatoire s
 uv run python scripts/random_policy.py                  # 10 épisodes aléatoires et leur figure
 uv run python scripts/train_v0.py                       # références v0 (naïf, Avellaneda-Stoikov) sur les deux marchés
 uv run python scripts/train_v1.py                       # entraîne, évalue et range le bot v1
+uv run python scripts/train_v1.py --marche calibre      # le même sur le marché calibré -> models/v1_calibre/
 uv run python scripts/compare.py --regle v0/avellaneda_stoikov v1   # registre par marché + règle de passage
 uv run python scripts/plot_episode.py                   # v0 contre v1 sur la même séance (PNG + GIF)
 uv run python scripts/paper_live.py replay sessions/20261206-162923_v3 --speed 20 --plot   # démo hors connexion

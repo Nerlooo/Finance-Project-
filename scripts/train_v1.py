@@ -1,7 +1,10 @@
 """P2-02 — Entraîne le bot v1 (Q-learning tabulaire), l'évalue et range tout dans models/v1/.
 
-Usage : uv run python scripts/train_v1.py
+Usage :
+    uv run python scripts/train_v1.py                    # simulateur provisoire -> models/v1/ (version d'origine)
+    uv run python scripts/train_v1.py --marche calibre   # marché calibré sur Binance -> models/v1_calibre/
 """
+import argparse
 import json
 from pathlib import Path
 
@@ -13,7 +16,7 @@ import numpy as np
 
 from finance_project.agents.qlearning import (ACTIONS_LABELS, N_T, N_V, Q_LABELS, T_LABELS, V_LABELS,
                                               QConfig, QTablePolicy, discretize, save_config, train)
-from finance_project.env.mm_env import MarketMakingEnv
+from finance_project.env.mm_env import MarketMakingEnv, set_default_market
 from finance_project.eval.evaluate import evaluate, load_seeds
 
 OUT = Path("models/v1")
@@ -73,6 +76,14 @@ def plot_policy(q, visits, path):
 
 
 def main():
+    p = argparse.ArgumentParser(description="Entraîne et évalue le bot v1 (Q-learning tabulaire).")
+    p.add_argument("--marche", choices=("provisoire", "calibre"), default="provisoire",
+                   help="provisoire : version d'origine (models/v1/) ; calibre : réentraînement (models/v1_calibre/)")
+    a = p.parse_args()
+    global OUT
+    set_default_market(a.marche)  # D25
+    if a.marche == "calibre":
+        OUT = Path("models/v1_calibre")
     OUT.mkdir(parents=True, exist_ok=True)
     cfg = QConfig(run_seed=load_seeds("train_runs")[0])
     env = MarketMakingEnv()
@@ -84,7 +95,7 @@ def main():
     plot_policy(q, hist["visits"], OUT / "policy_map.png")
     np.save(OUT / "visits.npy", hist["visits"])
 
-    m = evaluate(QTablePolicy(q), MarketMakingEnv(), out_dir=OUT, name="v1 Q-learning")
+    m = evaluate(QTablePolicy(q), MarketMakingEnv(), out_dir=OUT, name="v1 Q-learning" + (" (marché calibré)" if a.marche == "calibre" else ""))
     print(json.dumps({k: m[k] for k in ("pnl_mean", "pnl_ci95", "sharpe_mean", "q_abs_mean",
                                         "q_abs_max_mean", "fill_rate", "reward_mean")}, indent=2))
 

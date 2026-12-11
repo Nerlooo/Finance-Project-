@@ -67,11 +67,12 @@ sessions/20261206-162923_v3/           session réelle de 10 min (v3) + analyse.
 sessions/20261206-185921_v4_PEPEUSDT/  session réelle PEPE (v4) : 0 exécution, file d'attente ; notes.md
 sessions/                              sessions en direct enregistrées (sessions_test/ : hors Git)
 tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py, test_adverse.py, test_micro.py,
-test_market.py, test_calibration.py, test_baselines.py, test_compare.py, test_plots.py              114 tests
+test_market.py, test_calibration.py, test_baselines.py, test_compare.py, test_plots.py              115 tests
 models/aleatoire/                      politique aléatoire (contrôle), simulateur provisoire
 models/aleatoire_calibre/              politique aléatoire (contrôle), marché calibré
 models/v0/                             références v0 sur le simulateur provisoire : naif_1/, naif_2/, avellaneda_stoikov/
 models/v0_calibre/                     références v0 sur le marché calibré
+models/v1_calibre/                     v1 réentraîné sur le marché calibré (train_v1.py --marche calibre)
 models/v1/                             bot v1 (étiquette Git v1) ; seeds_summary.json = v1 sur 3 graines
 models/v2/                             bot v2 (étiquette Git v2) ; seed0/ seed1/ seed2/ + version retenue à la racine
 models/v3/                             bot v3 (étiquette v3) ; phi2/ phi5/ phi10/ (= graine 0), seed1/ seed2/, robustesse.png
@@ -109,6 +110,7 @@ figures/p1-01_session.png, p1-01_execution.png  calibration
 | D22 | **Marchés variés relatifs** : les plages de `randomize` sont des **facteurs** de la valeur de base du simulateur (celle de sa création) | sur le marché calibré (σ = 10,96), des plages absolues (0,5 ; 2,0) auraient ramené σ à l'échelle du simulateur provisoire. Sur `StubMarketSim` (σ = k = 1), facteur = valeur : v3 et v4 sont inchangés au bit près |
 | D23 | **φ par marché** : `MarketMakingEnv(phi=None)` prend la clé `phi` de `configs/market.yaml` (**45**) avec `MarketSim`, et **5** avec `StubMarketSim` | φ = 45 redonne sur le marché calibré le même équilibre que φ = 5 sur le provisoire (pénalité = 88 % du PnL de (2,2)) ; avec φ = 5, la règle de décalage ne battait plus (2,2) en récompense |
 | D24 | **Simulateur par défaut = `MarketSim.from_config()`** ; `StubMarketSim` reste disponible et sert aux tests rapides et à reproduire v1–v4 | P1-02 ; liste d'intégration, section 3 |
+| D25 | **Marché par défaut réglable** : `mm_env.set_default_market("provisoire" \| "calibre")`. `train_v2.py`, `train_v3.py`, `train_v4.py` et `analyse_session.py` fixent `"provisoire"` ; `train_v1.py` prend `--marche` (défaut `provisoire` → `models/v1/`, `calibre` → `models/v1_calibre/`) | relu le 11 décembre : depuis D24, relancer un script d'entraînement réentraînait sur le marché calibré et **écrasait** le dossier de la version d'origine. Vérifié : `train_v1.py` redonne la même table Q au bit près |
 | D12 | **Actions continues** (v3b) : `continuous_actions=True` → `Box(-1, 1, (2,))`, niveau = 2 + a ∈ [1, 3], pas d'action « ne pas coter » | P3-02 |
 
 ## 4. Contrat du simulateur (`src/finance_project/sim/market.py`, livré le 11 décembre)
@@ -221,7 +223,9 @@ Marché calibré (P1-01), φ = 45 — **ne pas comparer aux lignes ci-dessus** (
 | v0 naïf ±2 | 4,705 | [4,017 ; 5,391] | 1,42 | 0,0090 | 0,0187 | −0,527 |
 | **v0 Avellaneda-Stoikov (γ = 3,2·10⁻⁵)** | 4,350 | [4,210 ; 4,491] | **6,00** | 0,0015 | 0,0083 | **4,140** |
 
-**Règle de passage (P2-03)** : v1 remplace le naïf ±2, pas Avellaneda-Stoikov ; aucune version apprise ne
+| v1-calibre Q-learning | 4,186 | [3,879 ; 4,514] | 3,29 | 0,0032 | 0,0110 | 3,356 |
+
+**Règle de passage (P2-03)** : v1 (et v1-calibre) remplace le naïf ±2, pas Avellaneda-Stoikov ; aucune version apprise ne
 bat Avellaneda-Stoikov sur le simulateur provisoire, qui est exactement son modèle (`docs/protocole.md`, section 6).
 
 Marchés variés (mêmes 100 graines de test, σ et k tirés) — Sharpe : aléatoire 2,08 ; v1 6,21 ; v2 5,00 ;
@@ -377,7 +381,9 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
 
 - **P0-05, P1-01, P1-02 : faits** (11 décembre). Voir `docs/integration_travaux_quentin.md` pour ce qui reste
   à refaire côté agent.
-- **Réentraîner sur le marché calibré** (versions `-calibre`) : `train_v1.py` et `train_v2.py` prennent φ = 45
+- **Réentraîner sur le marché calibré** (versions `-calibre`) : **v1 fait** (`train_v1.py --marche calibre`,
+  `models/v1_calibre/`, Sharpe 3,29). Pour v2 à v4, retirer d'abord la ligne `set_default_market("provisoire")`
+  du script (D25) et changer son dossier de sortie, sinon le dossier d'origine est écrasé ; φ = 45 est alors pris
   automatiquement ; pour v3, **multiplier le balayage de φ par 9** (`sweep --phi 18`, `45`, `90` au lieu de 2, 5, 10) ;
   v4 reste sur `AdverseMarketSim` (échelle du provisoire) tant qu'il n'est pas recalé.
   Attention : les sous-commandes `report` réévaluent les modèles sur le simulateur par défaut ; les lancer
