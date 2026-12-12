@@ -1,0 +1,339 @@
+{
+  "tableau": {
+    "aleatoire": {
+      "label": "Aléatoire (contrôle)",
+      "pnl_mean": 0.511931,
+      "pnl_ci95": [
+        0.446874,
+        0.574408
+      ],
+      "pnl_std": 0.327636,
+      "sharpe_mean": 1.803729,
+      "q_abs_mean": 0.00836,
+      "q_abs_max_mean": 0.0183,
+      "trades_mean": 570.07,
+      "reward_mean": -0.008522,
+      "graines": null
+    },
+    "v0_naif1": {
+      "label": "v0 naïf ±1",
+      "pnl_mean": 0.457144,
+      "pnl_ci95": [
+        0.392816,
+        0.520351
+      ],
+      "pnl_std": 0.332332,
+      "sharpe_mean": 1.542755,
+      "q_abs_mean": 0.008877,
+      "q_abs_max_mean": 0.01915,
+      "trades_mean": 898.17,
+      "reward_mean": -0.110694,
+      "graines": null
+    },
+    "v0_naif2": {
+      "label": "v0 naïf ±2",
+      "pnl_mean": 0.637711,
+      "pnl_ci95": [
+        0.571717,
+        0.702307
+      ],
+      "pnl_std": 0.335072,
+      "sharpe_mean": 2.324168,
+      "q_abs_mean": 0.008229,
+      "q_abs_max_mean": 0.01837,
+      "trades_mean": 608.22,
+      "reward_mean": 0.130785,
+      "graines": null
+    },
+    "v0_as": {
+      "label": "v0 Avellaneda-Stoikov",
+      "pnl_mean": 0.579509,
+      "pnl_ci95": [
+        0.568515,
+        0.590866
+      ],
+      "pnl_std": 0.057139,
+      "sharpe_mean": 10.185109,
+      "q_abs_mean": 0.001131,
+      "q_abs_max_mean": 0.00709,
+      "trades_mean": 558.34,
+      "reward_mean": 0.564924,
+      "graines": null
+    },
+    "v1": {
+      "label": "v1 Q-learning",
+      "pnl_mean": 0.608912,
+      "pnl_ci95": [
+        0.588079,
+        0.629505
+      ],
+      "pnl_std": 0.107318,
+      "sharpe_mean": 5.911385,
+      "q_abs_mean": 0.00264,
+      "q_abs_max_mean": 0.00945,
+      "trades_mean": 599.13,
+      "reward_mean": 0.552443,
+      "graines": {
+        "sharpe": [
+          6.223944666666667,
+          0.5992048647168459
+        ],
+        "pnl": [
+          0.6085996666666666,
+          0.0033952914946044637
+        ]
+      }
+    },
+    "v2": {
+      "label": "v2 DQN",
+      "pnl_mean": 0.6003,
+      "pnl_ci95": [
+        0.574552,
+        0.625535
+      ],
+      "pnl_std": 0.131492,
+      "sharpe_mean": 4.839158,
+      "q_abs_mean": 0.003216,
+      "q_abs_max_mean": 0.01153,
+      "trades_mean": 638.59,
+      "reward_mean": 0.507412,
+      "graines": {
+        "sharpe": [
+          4.150119666666666,
+          1.0456152489631803
+        ],
+        "pnl": [
+          0.6004163333333333,
+          0.03995062703304334
+        ]
+      }
+    },
+    "v3": {
+      "label": "v3 PPO",
+      "pnl_mean": 0.594273,
+      "pnl_ci95": [
+        0.573575,
+        0.614281
+      ],
+      "pnl_std": 0.103701,
+      "sharpe_mean": 6.077925,
+      "q_abs_mean": 0.002418,
+      "q_abs_max_mean": 0.00876,
+      "trades_mean": 567.75,
+      "reward_mean": 0.546085,
+      "graines": {
+        "sharpe": [
+          5.002414666666667,
+          1.0301479422599131
+        ],
+        "pnl": [
+          0.604146,
+          0.014242562515221774
+        ]
+      }
+    },
+    "v3b": {
+      "label": "v3b PPO continu",
+      "pnl_mean": 0.622256,
+      "pnl_ci95": [
+        0.60125,
+        0.643286
+      ],
+      "pnl_std": 0.107646,
+      "sharpe_mean": 5.815686,
+      "q_abs_mean": 0.002696,
+      "q_abs_max_mean": 0.00951,
+      "trades_mean": 594.47,
+      "reward_mean": 0.564343,
+      "graines": null
+    },
+    "v4": {
+      "label": "v4 PPO adverse",
+      "pnl_mean": 0.554142,
+      "pnl_ci95": [
+        0.528734,
+        0.580709
+      ],
+      "pnl_std": 0.133716,
+      "sharpe_mean": 4.151954,
+      "q_abs_mean": 0.003393,
+      "q_abs_max_mean": 0.01126,
+      "trades_mean": 624.65,
+      "reward_mean": 0.46212,
+      "graines": null,
+      "note": "entraîné sur le simulateur adverse ; Sharpe 3,49 sur ce simulateur"
+    }
+  },
+  "frontiere": {
+    "avellaneda_stoikov": [
+      {
+        "gamma": 1e-06,
+        "pnl": 0.637711,
+        "q": 0.008229,
+        "sharpe": 2.324168
+      },
+      {
+        "gamma": 3.162277660168379e-06,
+        "pnl": 0.637711,
+        "q": 0.008229,
+        "sharpe": 2.324168
+      },
+      {
+        "gamma": 9.999999999999999e-06,
+        "pnl": 0.637711,
+        "q": 0.008229,
+        "sharpe": 2.324168
+      },
+      {
+        "gamma": 3.1622776601683795e-05,
+        "pnl": 0.644368,
+        "q": 0.006903,
+        "sharpe": 2.640057
+      },
+      {
+        "gamma": 0.0001,
+        "pnl": 0.643971,
+        "q": 0.003882,
+        "sharpe": 4.279128
+      },
+      {
+        "gamma": 0.00031622776601683794,
+        "pnl": 0.615306,
+        "q": 0.001918,
+        "sharpe": 7.158822
+      },
+      {
+        "gamma": 0.001,
+        "pnl": 0.579509,
+        "q": 0.001131,
+        "sharpe": 10.185109
+      },
+      {
+        "gamma": 0.0031622776601683794,
+        "pnl": 0.564491,
+        "q": 0.000878,
+        "sharpe": 11.883017
+      },
+      {
+        "gamma": 0.01,
+        "pnl": 0.558577,
+        "q": 0.000803,
+        "sharpe": 12.469536
+      },
+      {
+        "gamma": 0.03162277660168379,
+        "pnl": 0.557388,
+        "q": 0.000786,
+        "sharpe": 12.589632
+      },
+      {
+        "gamma": 0.1,
+        "pnl": 0.556809,
+        "q": 0.000782,
+        "sharpe": 12.594509
+      },
+      {
+        "gamma": 0.31622776601683794,
+        "pnl": 0.556688,
+        "q": 0.000781,
+        "sharpe": 12.595454
+      },
+      {
+        "gamma": 1.0,
+        "pnl": 0.556753,
+        "q": 0.000781,
+        "sharpe": 12.595795
+      }
+    ],
+    "v3_phi": [
+      {
+        "phi": 2,
+        "pnl": 0.522207,
+        "q": 0.012161,
+        "sharpe": 1.295053
+      },
+      {
+        "phi": 5,
+        "pnl": 0.602418,
+        "q": 0.005166,
+        "sharpe": 3.148644
+      },
+      {
+        "phi": 10,
+        "pnl": 0.620473,
+        "q": 0.004192,
+        "sharpe": 4.024588
+      }
+    ]
+  },
+  "animation_v0_v3": {
+    "v0 Avellaneda-Stoikov (γ = 0.001)": {
+      "executions": 168,
+      "stock_max_ordres": 3.0,
+      "pnl_final": 0.14570990190172495
+    },
+    "v3 PPO": {
+      "executions": 164,
+      "stock_max_ordres": 9.0,
+      "pnl_final": 0.11654512501451109
+    }
+  },
+  "explication_v3": {
+    "accord_sens": 0.8398268398268398,
+    "accord_exact": 0.3116883116883117,
+    "cases_comparees": 231,
+    "importance": {
+      "q_norm": {
+        "valeur": [
+          1.680514645576477,
+          0.010734186902493831
+        ],
+        "action": [
+          0.35673,
+          0.0010220567498920924
+        ]
+      },
+      "time_left": {
+        "valeur": [
+          0.11033730655908584,
+          0.0007476746796911135
+        ],
+        "action": [
+          0.24737000000000003,
+          0.002079567262677506
+        ]
+      },
+      "vol_rel": {
+        "valeur": [
+          0.016130407527089118,
+          0.00010835408291535336
+        ],
+        "action": [
+          0.16763999999999998,
+          0.0013709121051329275
+        ]
+      },
+      "imbalance": {
+        "valeur": [
+          0.019541611894965172,
+          0.000377864547067477
+        ],
+        "action": [
+          0.33466000000000007,
+          0.0029990665214363007
+        ]
+      },
+      "trend": {
+        "valeur": [
+          0.1991144448518753,
+          0.0020478976942896925
+        ],
+        "action": [
+          0.54643,
+          0.002882984564648247
+        ]
+      }
+    },
+    "etats": 20000
+  }
+}
