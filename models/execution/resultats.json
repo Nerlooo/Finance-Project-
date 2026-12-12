@@ -1,0 +1,504 @@
+{
+  "config": {
+    "X": 10.0,
+    "N": 20,
+    "tau": 30.0,
+    "s0": 46768.26,
+    "sigma": 10.9568,
+    "eta": 18.7,
+    "gamma": 2.5,
+    "lam": 5.2e-05,
+    "scale": 100.0
+  },
+  "kappa": 0.10355100052766995,
+  "graine_retenue": 1,
+  "graines_test": [
+    10000,
+    14999
+  ],
+  "graines_validation": [
+    1000,
+    1999
+  ],
+  "theorie": {
+    "TWAP": {
+      "E_usdt": 212.25,
+      "ecart_type_usdt": 1491.2925306914133,
+      "objectif_usdt": 327.895577428992
+    },
+    "Almgren-Chriss": {
+      "E_usdt": 230.47406285944635,
+      "ecart_type_usdt": 1176.9203775516708,
+      "objectif_usdt": 302.50142476445745
+    },
+    "Vente immédiate": {
+      "E_usdt": 1870.0,
+      "ecart_type_usdt": 0.0,
+      "objectif_usdt": 1870.0
+    }
+  },
+  "mesures": {
+    "Vente immédiate": {
+      "is_moyen_usdt": 1870.0,
+      "is_ecart_type_usdt": 0.0,
+      "is_moyen_bp": 39.984382570572436,
+      "is_ecart_type_bp": 0.0,
+      "is_ic95_bp": [
+        39.984382570572436,
+        39.984382570572436
+      ],
+      "objectif_usdt": 1870.0,
+      "objectif_sans_bruit_usdt": 1870.0,
+      "recompense_moyenne": -18.7,
+      "trajectoire_moyenne": [
+        10.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ecart_is_vs_twap_usdt": [
+        1681.3283888516687,
+        41.318047901078224
+      ]
+    },
+    "TWAP": {
+      "is_moyen_usdt": 188.67161114833124,
+      "is_ecart_type_usdt": 1490.6261151144395,
+      "is_moyen_bp": 4.03418068468511,
+      "is_ecart_type_bp": 31.872601527498336,
+      "is_ic95_bp": [
+        3.150717243858399,
+        4.91764412551182
+      ],
+      "objectif_usdt": 304.21385433151187,
+      "objectif_sans_bruit_usdt": 327.8955758438198,
+      "recompense_moyenne": -3.2789557584381983,
+      "trajectoire_moyenne": [
+        10.0,
+        9.5,
+        9.0,
+        8.5,
+        8.0,
+        7.5,
+        7.0,
+        6.5,
+        6.0,
+        5.5,
+        5.0,
+        4.5,
+        4.0,
+        3.5,
+        3.0,
+        2.5,
+        2.0,
+        1.5,
+        1.0,
+        0.5,
+        0.0
+      ],
+      "ecart_is_vs_twap_usdt": [
+        0.0,
+        0.0
+      ],
+      "E_usdt_trajectoire": 212.25,
+      "ecart_type_usdt_trajectoire": 1491.2925306914133
+    },
+    "Almgren-Chriss": {
+      "is_moyen_usdt": 213.12036660035503,
+      "is_ecart_type_usdt": 1178.9930420152016,
+      "is_moyen_bp": 4.5569445303364935,
+      "is_ecart_type_bp": 25.209256064159785,
+      "is_ic95_bp": [
+        3.8581796026003823,
+        5.255709458072604
+      ],
+      "objectif_usdt": 285.40164544260847,
+      "objectif_sans_bruit_usdt": 302.50142476445745,
+      "recompense_moyenne": -3.0250142476445743,
+      "trajectoire_moyenne": [
+        10.0,
+        8.9828,
+        8.062,
+        7.2277,
+        6.471,
+        5.7838,
+        5.1586,
+        4.5888,
+        4.0682,
+        3.5913,
+        3.153,
+        2.7485,
+        2.3735,
+        2.0239,
+        1.6961,
+        1.3865,
+        1.0917,
+        0.8087,
+        0.5344,
+        0.2658,
+        0.0
+      ],
+      "ecart_is_vs_twap_usdt": [
+        24.448755452023818,
+        10.27383688570864
+      ],
+      "E_usdt_trajectoire": 230.474399241,
+      "ecart_type_usdt_trajectoire": 1176.9176323764775
+    },
+    "PPO (graine 1)": {
+      "is_moyen_usdt": 212.68363134046047,
+      "is_ecart_type_usdt": 1180.7546302400376,
+      "is_moyen_bp": 4.547606247067145,
+      "is_ecart_type_bp": 25.246922383685806,
+      "is_ic95_bp": [
+        3.8477972622206336,
+        5.247415231913655
+      ],
+      "objectif_usdt": 285.18106917579144,
+      "objectif_sans_bruit_usdt": 302.5486041936588,
+      "recompense_moyenne": -3.025486041936588,
+      "trajectoire_moyenne": [
+        10.0,
+        8.9993,
+        8.0888,
+        7.2597,
+        6.5039,
+        5.8141,
+        5.1835,
+        4.6061,
+        4.0764,
+        3.5894,
+        3.1408,
+        2.7267,
+        2.3434,
+        1.9877,
+        1.6567,
+        1.3475,
+        1.0575,
+        0.784,
+        0.5241,
+        0.2734,
+        0.0
+      ],
+      "ecart_is_vs_twap_usdt": [
+        24.012020192129228,
+        10.303273320955649
+      ],
+      "E_usdt_trajectoire": 230.20691447299998,
+      "ecart_type_usdt_trajectoire": 1179.3623718117599
+    },
+    "PPO graine 0": {
+      "is_moyen_usdt": 212.5327880334802,
+      "is_ecart_type_usdt": 1183.717259340025,
+      "is_moyen_bp": 4.5443809120433425,
+      "is_ecart_type_bp": 25.310269386546025,
+      "is_ic95_bp": [
+        3.8428160378614518,
+        5.245945786225233
+      ],
+      "objectif_usdt": 285.3944886365721,
+      "objectif_sans_bruit_usdt": 302.61436213473945,
+      "recompense_moyenne": -3.0261436213473942,
+      "trajectoire_moyenne": [
+        10.0,
+        9.0222,
+        8.1223,
+        7.2951,
+        6.5355,
+        5.8385,
+        5.199,
+        4.612,
+        4.0732,
+        3.578,
+        3.1225,
+        2.703,
+        2.316,
+        1.9582,
+        1.6267,
+        1.3187,
+        1.0314,
+        0.7621,
+        0.5076,
+        0.2637,
+        0.0
+      ]
+    },
+    "PPO graine 1": {
+      "is_moyen_usdt": 212.68363134046047,
+      "is_ecart_type_usdt": 1180.7546302400376,
+      "is_moyen_bp": 4.547606247067145,
+      "is_ecart_type_bp": 25.246922383685806,
+      "is_ic95_bp": [
+        3.8477972622206336,
+        5.247415231913655
+      ],
+      "objectif_usdt": 285.18106917579144,
+      "objectif_sans_bruit_usdt": 302.5486041936588,
+      "recompense_moyenne": -3.025486041936588,
+      "trajectoire_moyenne": [
+        10.0,
+        8.9993,
+        8.0888,
+        7.2597,
+        6.5039,
+        5.8141,
+        5.1835,
+        4.6061,
+        4.0764,
+        3.5894,
+        3.1408,
+        2.7267,
+        2.3434,
+        1.9877,
+        1.6567,
+        1.3475,
+        1.0575,
+        0.784,
+        0.5241,
+        0.2734,
+        0.0
+      ]
+    },
+    "PPO graine 2": {
+      "is_moyen_usdt": 212.41254216060779,
+      "is_ecart_type_usdt": 1183.3281978170987,
+      "is_moyen_bp": 4.541809812052186,
+      "is_ecart_type_bp": 25.301950464205824,
+      "is_ic95_bp": [
+        3.8404755266331323,
+        5.24314409747124
+      ],
+      "objectif_usdt": 285.22635459555903,
+      "objectif_sans_bruit_usdt": 302.5784530876896,
+      "recompense_moyenne": -3.0257845308768956,
+      "trajectoire_moyenne": [
+        10.0,
+        9.0091,
+        8.1025,
+        7.2734,
+        6.5156,
+        5.8231,
+        5.19,
+        4.6106,
+        4.0798,
+        3.5929,
+        3.1455,
+        2.7336,
+        2.3535,
+        2.0017,
+        1.675,
+        1.3703,
+        1.0845,
+        0.8144,
+        0.5559,
+        0.3029,
+        0.0
+      ]
+    }
+  },
+  "historique": {
+    "0": [
+      {
+        "pas": 20000,
+        "objectif_validation": 309.33129188963795,
+        "recompense_validation": -3.093312918896379,
+        "is_bp": 4.210708916422891
+      },
+      {
+        "pas": 40000,
+        "objectif_validation": 302.7619225594404,
+        "recompense_validation": -3.027619225594404,
+        "is_bp": 4.466202963849682
+      },
+      {
+        "pas": 60000,
+        "objectif_validation": 302.61539021639334,
+        "recompense_validation": -3.026153902163933,
+        "is_bp": 4.531741185356058
+      },
+      {
+        "pas": 80000,
+        "objectif_validation": 302.66120153902483,
+        "recompense_validation": -3.0266120153902483,
+        "is_bp": 4.516373398349466
+      },
+      {
+        "pas": 100000,
+        "objectif_validation": 302.68296701538503,
+        "recompense_validation": -3.0268296701538504,
+        "is_bp": 4.5680939399717815
+      },
+      {
+        "pas": 120000,
+        "objectif_validation": 302.63581763748135,
+        "recompense_validation": -3.0263581763748144,
+        "is_bp": 4.551668131411099
+      },
+      {
+        "pas": 140000,
+        "objectif_validation": 302.62560715084606,
+        "recompense_validation": -3.026256071508461,
+        "is_bp": 4.549615026288619
+      },
+      {
+        "pas": 160000,
+        "objectif_validation": 302.73192719262454,
+        "recompense_validation": -3.027319271926245,
+        "is_bp": 4.603063756965982
+      },
+      {
+        "pas": 180000,
+        "objectif_validation": 302.7330047272355,
+        "recompense_validation": -3.027330047272355,
+        "is_bp": 4.601398790217407
+      },
+      {
+        "pas": 200000,
+        "objectif_validation": 302.74347367615206,
+        "recompense_validation": -3.027434736761521,
+        "is_bp": 4.6088040364371565
+      }
+    ],
+    "1": [
+      {
+        "pas": 20000,
+        "objectif_validation": 306.91407686998406,
+        "recompense_validation": -3.069140768699841,
+        "is_bp": 4.270009954560819
+      },
+      {
+        "pas": 40000,
+        "objectif_validation": 302.5479164122832,
+        "recompense_validation": -3.025479164122832,
+        "is_bp": 4.531514244854283
+      },
+      {
+        "pas": 60000,
+        "objectif_validation": 302.6674459910672,
+        "recompense_validation": -3.0266744599106725,
+        "is_bp": 4.521368704592182
+      },
+      {
+        "pas": 80000,
+        "objectif_validation": 302.60602996588864,
+        "recompense_validation": -3.026060299658887,
+        "is_bp": 4.549965661714968
+      },
+      {
+        "pas": 100000,
+        "objectif_validation": 302.68336701091346,
+        "recompense_validation": -3.0268336701091347,
+        "is_bp": 4.607291920752776
+      },
+      {
+        "pas": 120000,
+        "objectif_validation": 302.64138002629346,
+        "recompense_validation": -3.0264138002629344,
+        "is_bp": 4.571237145818899
+      },
+      {
+        "pas": 140000,
+        "objectif_validation": 302.77168581554065,
+        "recompense_validation": -3.027716858155407,
+        "is_bp": 4.610062303538861
+      },
+      {
+        "pas": 160000,
+        "objectif_validation": 302.6249122640612,
+        "recompense_validation": -3.0262491226406123,
+        "is_bp": 4.572883273720931
+      },
+      {
+        "pas": 180000,
+        "objectif_validation": 302.6122707809556,
+        "recompense_validation": -3.026122707809556,
+        "is_bp": 4.581236777137343
+      },
+      {
+        "pas": 200000,
+        "objectif_validation": 302.67656036668586,
+        "recompense_validation": -3.0267656036668584,
+        "is_bp": 4.60673523765071
+      }
+    ],
+    "2": [
+      {
+        "pas": 20000,
+        "objectif_validation": 306.83996851388565,
+        "recompense_validation": -3.068399685138856,
+        "is_bp": 4.277265030789791
+      },
+      {
+        "pas": 40000,
+        "objectif_validation": 302.60042659353434,
+        "recompense_validation": -3.0260042659353434,
+        "is_bp": 4.517482921113101
+      },
+      {
+        "pas": 60000,
+        "objectif_validation": 302.5778176156065,
+        "recompense_validation": -3.0257781761560647,
+        "is_bp": 4.524786219986802
+      },
+      {
+        "pas": 80000,
+        "objectif_validation": 302.73300936364,
+        "recompense_validation": -3.0273300936364005,
+        "is_bp": 4.53899806388407
+      },
+      {
+        "pas": 100000,
+        "objectif_validation": 302.7380015070919,
+        "recompense_validation": -3.0273800150709196,
+        "is_bp": 4.606113156266208
+      },
+      {
+        "pas": 120000,
+        "objectif_validation": 302.67773753671594,
+        "recompense_validation": -3.0267773753671596,
+        "is_bp": 4.596944063729158
+      },
+      {
+        "pas": 140000,
+        "objectif_validation": 302.69639311287773,
+        "recompense_validation": -3.0269639311287775,
+        "is_bp": 4.598275326152386
+      },
+      {
+        "pas": 160000,
+        "objectif_validation": 302.6174662022311,
+        "recompense_validation": -3.0261746620223113,
+        "is_bp": 4.55659293683635
+      },
+      {
+        "pas": 180000,
+        "objectif_validation": 302.8319153179964,
+        "recompense_validation": -3.028319153179964,
+        "is_bp": 4.610577025518838
+      },
+      {
+        "pas": 200000,
+        "objectif_validation": 302.8430856149302,
+        "recompense_validation": -3.028430856149302,
+        "is_bp": 4.618441509844988
+      }
+    ]
+  }
+}

@@ -1,0 +1,62 @@
+[
+  {
+    "pas": 20000,
+    "objectif_validation": 306.83996851388565,
+    "recompense_validation": -3.068399685138856,
+    "is_bp": 4.277265030789791
+  },
+  {
+    "pas": 40000,
+    "objectif_validation": 302.60042659353434,
+    "recompense_validation": -3.0260042659353434,
+    "is_bp": 4.517482921113101
+  },
+  {
+    "pas": 60000,
+    "objectif_validation": 302.5778176156065,
+    "recompense_validation": -3.0257781761560647,
+    "is_bp": 4.524786219986802
+  },
+  {
+    "pas": 80000,
+    "objectif_validation": 302.73300936364,
+    "recompense_validation": -3.0273300936364005,
+    "is_bp": 4.53899806388407
+  },
+  {
+    "pas": 100000,
+    "objectif_validation": 302.7380015070919,
+    "recompense_validation": -3.0273800150709196,
+    "is_bp": 4.606113156266208
+  },
+  {
+    "pas": 120000,
+    "objectif_validation": 302.67773753671594,
+    "recompense_validation": -3.0267773753671596,
+    "is_bp": 4.596944063729158
+  },
+  {
+    "pas": 140000,
+    "objectif_validation": 302.69639311287773,
+    "recompense_validation": -3.0269639311287775,
+    "is_bp": 4.598275326152386
+  },
+  {
+    "pas": 160000,
+    "objectif_validation": 302.6174662022311,
+    "recompense_validation": -3.0261746620223113,
+    "is_bp": 4.55659293683635
+  },
+  {
+    "pas": 180000,
+    "objectif_validation": 302.8319153179964,
+    "recompense_validation": -3.028319153179964,
+    "is_bp": 4.610577025518838
+  },
+  {
+    "pas": 200000,
+    "objectif_validation": 302.8430856149302,
+    "recompense_validation": -3.028430856149302,
+    "is_bp": 4.618441509844988
+  }
+]
