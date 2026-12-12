@@ -1,0 +1,104 @@
+\documentclass[11pt]{article}
+\usepackage{../groupe1}
+\pagestyle{fancy}\fancyhf{}
+\lhead{\small\color{gris}Fiche de lecture P0-04}
+\rhead{\small\color{gris}Groupe 1 — UE Finance et analyse de données}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries\color{bleu} Fiche de lecture : Avellaneda et Stoikov (2008)}\\[4pt]
+{\large High-frequency trading in a limit order book}
+\end{center}
+
+\begin{tcolorbox}[enhanced, colback=fond, colframe=gris!50, boxrule=0.4pt, arc=2pt]
+\small
+\textbf{Référence} : M.~Avellaneda, S.~Stoikov, \emph{High-frequency trading in a limit order book},
+Quantitative Finance, 8(3), 2008, p.~217--224.\\
+\textbf{Lecteur} : Quentin (fil A). \quad \textbf{Relecteur} : Lorenzo.\\
+\textbf{Tâche} : P0-04. Sert directement à P2-01 (bot v0) et à P0-05 (MDP).
+\end{tcolorbox}
+
+\section{Le problème}
+Un teneur de marché affiche un prix d'achat et un prix de vente dans un carnet d'ordres. Il fait face à deux risques :
+\begin{itemize}
+  \item le \textbf{risque de stock} : le prix moyen bouge pendant qu'il détient une position ;
+  \item le \textbf{risque d'exécution} : ses ordres ne sont touchés que si des ordres au marché arrivent.
+\end{itemize}
+
+\section{Le modèle}
+\begin{itemize}
+  \item Prix moyen (mid) : mouvement brownien arithmétique, $\mathrm{d}S = \sigma\,\mathrm{d}W$, sans dérive.
+  \item Le teneur maximise l'espérance d'une utilité exponentielle (CARA) de sa richesse finale à l'horizon $T$,
+        avec une aversion au risque $\gamma$. Son stock est $q$.
+  \item Un ordre posé à une distance $\delta$ du mid est exécuté selon un processus de Poisson d'intensité
+        $\lambda(\delta) = A\,e^{-k\delta}$. Les auteurs la justifient par deux faits empiriques : la taille des
+        ordres au marché suit une loi de puissance, et leur impact sur le prix est logarithmique.
+\end{itemize}
+
+\section{Les deux formules à retenir}
+\begin{formule}[{Prix de réservation : le prix « juste » pour le teneur, compte tenu de son stock}]
+\[ r(s, q, t) = s - q\,\gamma\,\sigma^2\,(T - t) \]
+\end{formule}
+Avec un stock positif, $r$ passe sous le mid : le bot baisse ses deux prix pour revendre plus facilement.
+
+\begin{formule}[Écart optimal (approximation de l'article)]
+\[ \delta^a + \delta^b = \gamma\,\sigma^2\,(T - t) + \frac{2}{\gamma}\,\ln\!\left(1 + \frac{\gamma}{k}\right) \]
+\end{formule}
+Les cotations sont centrées sur $r$, pas sur $s$. L'écart ne dépend pas du stock (conséquence de la forme exponentielle de $\lambda$).
+
+\section{Les résultats}
+Simulation : $s_0 = 100$, $T = 1$, $\sigma = 2$, $\mathrm{d}t = 0{,}005$, $A = 140$, $k = 1{,}5$, 1\,000 trajectoires par valeur de $\gamma$.
+On compare la stratégie « stock » à une stratégie symétrique de même écart moyen, centrée sur le mid.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{c l r r r r}
+\toprule
+$\gamma$ & Stratégie & Écart moyen & Profit & Écart type du profit & Écart type du stock final \\
+\midrule
+0,1  & Stock      & 1,49 & 65,0 & 6,6  & 2,9 \\
+0,1  & Symétrique & 1,49 & 68,4 & 12,7 & 8,4 \\
+\addlinespace
+0,01 & Stock      & 1,35 & 68,6 & 8,7  & 5,1 \\
+0,01 & Symétrique & 1,35 & 68,8 & 12,8 & 8,7 \\
+\addlinespace
+1    & Stock      & 3,02 & 31,4 & 5,0  & 1,7 \\
+1    & Symétrique & 3,02 & 44,0 & 11,0 & 5,1 \\
+\bottomrule
+\end{tabular}
+\caption{Résultats de l'article, stratégie qui tient compte du stock contre stratégie symétrique.}
+\end{table}
+
+\begin{alire}[Lecture]
+La stratégie qui tient compte du stock gagne un peu moins en moyenne, mais avec un profit deux fois moins dispersé
+et un stock final beaucoup plus petit. C'est un compromis rendement / risque, pas un gain gratuit.
+\end{alire}
+
+\section{Ce que nous réutilisons}
+\begin{enumerate}
+  \item \textbf{Le marché simulé} (P1-02) : mid brownien et exécutions de Poisson $\lambda(\delta) = A\,e^{-k\delta}$,
+        avec $A$ et $k$ estimés sur Binance (P1-01).
+  \item \textbf{Le bot v0} (P2-01) : les deux formules, avec $\delta$ arrondi aux décalages autorisés par l'espace d'actions.
+  \item \textbf{La référence naïve} : une stratégie symétrique, exactement comme dans l'article.
+  \item \textbf{Les métriques} : profit moyen, écart type du profit, dispersion du stock final.
+\end{enumerate}
+
+\begin{attention}[Limites à garder en tête]
+\begin{itemize}[leftmargin=*]
+  \item Pas de pas de cotation, pas de file d'attente, pas de frais, ordres de taille unitaire.
+  \item Le mid ne réagit pas aux exécutions : aucune sélection adverse.
+  \item $\sigma$, $A$ et $k$ sont supposés connus et constants.
+\end{itemize}
+Ce sont précisément les hypothèses que l'apprentissage par renforcement n'a pas besoin de faire : c'est l'argument de l'oral.
+\end{attention}
+
+\section{Deux questions pour Lorenzo}
+\begin{enumerate}
+  \item Pourquoi l'écart optimal ne dépend-il pas du stock, alors que le prix de réservation en dépend ?
+  \item Dans le tableau, pour $\gamma = 1$, la stratégie stock gagne 31,4 contre 44,0. Pourquoi la préférer quand même ?
+\end{enumerate}
+
+\end{document}

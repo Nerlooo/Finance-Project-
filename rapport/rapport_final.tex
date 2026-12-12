@@ -1,0 +1,364 @@
+\documentclass[11pt]{article}
+\usepackage{groupe1}
+\graphicspath{{../figures/}{../sessions/20261206-162923_v3/}}
+
+\pagestyle{fancy}\fancyhf{}
+\lhead{\small\color{gris}Bot de tenue de marché par apprentissage par renforcement}
+\rhead{\small\color{gris}Groupe 1}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+
+\begin{document}
+
+% ------------------------------------------------------------------ page de titre
+\begin{titlepage}
+\centering
+\vspace*{2.5cm}
+{\color{gris}\large ESIEE Paris — E5 FD\\ UE Finance et analyse de données (Dr Matthieu Cisel)\par}
+\vspace{2cm}
+{\color{bleu}\rule{\linewidth}{1pt}\par}
+\vspace{0.6cm}
+{\Huge\bfseries\color{bleu} Un bot de micro-transactions\\[6pt] qui apprend à tenir un marché\par}
+\vspace{0.4cm}
+{\Large Apprentissage par renforcement pour la tenue de marché,\\ en simulation et avec de l'argent fictif\par}
+\vspace{0.6cm}
+{\color{bleu}\rule{\linewidth}{1pt}\par}
+\vspace{2cm}
+{\Large Rapport final — Groupe 1\par}
+\vspace{0.5cm}
+{\large Quentin \textsc{Domon} \quad et \quad Lorenzo \textsc{Couzinet}\par}
+\vfill
+{\small Dépôt du code : \url{https://github.com/Nerlooo/Finance-Project-}\par}
+\vspace{0.3cm}
+{\large 12 décembre 2026\par}
+\end{titlepage}
+
+% ------------------------------------------------------------------ résumé
+\begin{tcolorbox}[enhanced, colback=fond, colframe=bleu!60, boxrule=0.6pt, arc=2pt, title=Résumé, fonttitle=\bfseries]
+Nous avons construit un teneur de marché automatique sur la paire BTC/USDT, qui affiche chaque seconde un prix
+d'achat et un prix de vente et apprend, version après version, à gagner l'écart sans accumuler de stock. Tout se passe
+en simulation, avec un capital fictif : aucun ordre réel n'est envoyé. Le marché simulé est calibré sur une session
+Binance réelle. Cinq versions sont comparées sur les mêmes 100 graines de test : des références (v0, dont la formule
+d'Avellaneda-Stoikov), un Q-learning tabulaire (v1), un DQN (v2), un PPO (v3) et un PPO entraîné avec sélection
+adverse (v4). Les agents appris retrouvent la logique de la théorie et battent nettement les cotations fixes
+(Sharpe 5 à 6 contre 2,3), mais pas la formule d'Avellaneda-Stoikov tant que le marché suit ses hypothèses
+(Sharpe 10,2). Les tests de stress, une journée réelle hors échantillon et une session en direct montrent trois limites
+chiffrées : sélection adverse, frais et file d'attente.
+\end{tcolorbox}
+
+\tableofcontents
+\newpage
+
+% ================================================================== 1
+\section{Objectif et cadre}
+Un teneur de marché (\emph{market maker}) affiche en permanence un prix d'achat (\emph{bid}) sous le prix moyen et
+un prix de vente (\emph{ask}) au-dessus. Quand ses deux ordres sont exécutés, il gagne l'écart. Son risque est de
+n'être exécuté que d'un côté et d'accumuler un stock pendant que le prix bouge.
+
+Le sujet demandait un bot de micro-transactions autonome, amélioré au fil des versions et de l'entraînement.
+Nos choix :
+\begin{itemize}
+  \item \textbf{Simulation uniquement} : capital fictif de 10\,000\USDT, ordres de 0,001\BTC, aucune clé ni ordre réel.
+  \item \textbf{Une version = une seule modification}, mesurée sur les mêmes graines que la précédente.
+  \item \textbf{Reproductibilité} : graines fixées, environnement \texttt{uv} (Python 3.12), 132 tests automatiques,
+        chaque résultat se relance par une commande (annexe~\ref{sec:repro}).
+\end{itemize}
+
+% ================================================================== 2
+\section{Le modèle d'Avellaneda et Stoikov}
+\label{sec:as}
+Avellaneda et Stoikov (2008) modélisent le prix moyen par un mouvement brownien $\mathrm{d}S = \sigma\,\mathrm{d}W$ et
+l'exécution d'un ordre posé à $\delta$ du prix moyen par un processus de Poisson d'intensité $\lambda(\delta) = A\,e^{-k\delta}$.
+Pour un teneur d'aversion au risque $\gamma$ et de stock $q$, la solution approchée est :
+\begin{formule}[{Prix de réservation et écart optimal}]
+\[ r = s - q\,\gamma\,\sigma^2\,(T-t), \qquad \delta^a + \delta^b = \gamma\,\sigma^2\,(T-t) + \frac{2}{\gamma}\ln\!\left(1+\frac{\gamma}{k}\right). \]
+\end{formule}
+Avec un stock positif, $r$ passe sous le prix moyen : le teneur baisse ses deux prix pour revendre plus facilement.
+Cette formule sert de référence (bot v0) et de point de comparaison pour l'explication des agents (section~\ref{sec:xai}).
+
+% ================================================================== 3
+\section{Le problème de décision (MDP)}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{l L}
+\toprule
+Élément & Choix \\
+\midrule
+Pas de temps & 1 seconde ; une séance = $T = 1\,000$ pas \\
+État (5 variables) & stock $q/q_{\max}$ ; temps restant $(T-t)/T$ ; volatilité relative $\tanh(\hat\sigma/\sigma_{\text{ref}}-1)$ sur 30 s ;
+déséquilibre du carnet ; tendance $\tanh$ sur 10 s \\
+Actions (10) & niveau du bid et de l'ask parmi 1, 2 ou 3 pas de grille (9 paires) ; action 9 : ne pas coter \\
+Récompense & $r_t = \Delta V_t - \varphi\,q_t^2$ (variation de valeur du portefeuille moins une pénalité de stock) \\
+Contraintes & $|q| \le q_{\max} = 0{,}02$\BTC (le côté qui ferait dépasser est retiré) ; frais nuls \\
+\bottomrule
+\end{tabularx}
+\caption{Le problème de décision commun à toutes les versions.}
+\end{table}
+L'espace d'actions reprend celui de Spooner et al. (2018). La pénalité $\varphi\,q^2$ est l'équivalent, en temps discret,
+du terme de risque d'Avellaneda-Stoikov.
+
+% ================================================================== 4
+\section{Les simulateurs}
+\subsection{Simulateur provisoire}
+Prix de départ 96\,000\USDT, mouvement brownien avec $\sigma = 1$\USDT$/\sqrt{\mathrm{s}}$, $A = 1$, $k = 1$, pas de grille 0,5\USDT, $\varphi = 5$.
+Il a servi à développer et entraîner v1 à v4.
+
+\subsection{Marché calibré sur Binance}
+Calibré sur une session réelle BTCUSDT du 6 décembre 2026 (11 minutes, 25\,744 transactions) : on mesure la volatilité,
+puis la probabilité qu'une cotation posée à $\delta$ du prix moyen soit traversée par une transaction dans la seconde.
+\begin{table}[H]
+\centering\small
+\begin{tabular}{l r l}
+\toprule
+Paramètre & Valeur & Origine \\
+\midrule
+$\sigma$ & 10,96\USDT$/\sqrt{\mathrm{s}}$ & écart type des variations du prix moyen à 1 s \\
+$A$ & 1,054 /s & ajustement de $\lambda(\delta)=A\,e^{-k\delta}$ \\
+$k$ & 0,1419 /USDT & idem \\
+Pas de grille & 3,5\USDT & $\approx 1/(2k)$ \\
+$\varphi$ & 45 & même poids relatif de la pénalité que sur le provisoire \\
+\bottomrule
+\end{tabular}
+\caption{Paramètres du marché calibré (\texttt{configs/market.yaml}).}
+\end{table}
+Sur la session de calibration, les probabilités d'exécution mesurées aux trois niveaux (0,475 ; 0,325 ; 0,212) et
+celles du modèle (0,474 ; 0,323 ; 0,212) coïncident. La section~\ref{sec:hors} montre que ce n'est plus vrai sur une autre journée.
+
+\subsection{Simulateur avec sélection adverse}
+Dans les deux simulateurs précédents, l'exécution est indépendante du mouvement du prix. Le simulateur adverse
+(utilisé pour v4) rend les exécutions plus probables quand le prix va traverser la cotation et rend le flux d'ordres
+informatif sur le mouvement suivant.
+
+% ================================================================== 5
+\section{Protocole de comparaison}
+\begin{itemize}
+  \item \textbf{Graines} : entraînement 0, 1, 2 ; validation 1000--1099 (choix des réglages et du meilleur point) ;
+        test 10000--10099, jamais utilisées pour régler quoi que ce soit.
+  \item \textbf{Mesures} sur 100 séances de test : PnL moyen et intervalle de confiance à 95\,\%, Sharpe par séance,
+        stock moyen et maximal, nombre d'exécutions.
+  \item \textbf{Règle de passage} : une version remplace la précédente si son Sharpe est plus élevé, si son stock maximal ne
+        dépasse pas 1,25 fois celui de la précédente et si son intervalle de confiance n'est pas entièrement en dessous.
+  \item \textbf{Comparaisons} toujours sur le même marché et avec le même $\varphi$.
+\end{itemize}
+
+% ================================================================== 6
+\section{Les versions et leurs résultats}
+\begin{table}[H]
+\centering\small
+\begin{tabular}{l r c r c r r}
+\toprule
+Version & PnL moyen & IC 95\,\% & Sharpe & Sharpe (3 graines) & $|q|$ max & Exéc. \\
+\midrule
+Aléatoire (contrôle) & 0,512 & [0,447 ; 0,574] & 1,80 & & 0,0183 & 570 \\
+v0 naïf $\pm1$ & 0,457 & [0,393 ; 0,520] & 1,54 & & 0,0192 & 898 \\
+v0 naïf $\pm2$ & 0,638 & [0,572 ; 0,702] & 2,32 & & 0,0184 & 608 \\
+\textbf{v0 Avellaneda-Stoikov} & 0,580 & [0,569 ; 0,591] & \textbf{10,19} & & \textbf{0,0071} & 558 \\
+v1 Q-learning & 0,609 & [0,588 ; 0,630] & 5,91 & $6{,}22 \pm 0{,}60$ & 0,0095 & 599 \\
+v2 DQN & 0,600 & [0,575 ; 0,626] & 4,84 & $4{,}15 \pm 1{,}05$ & 0,0115 & 639 \\
+v3 PPO & 0,594 & [0,574 ; 0,614] & 6,08 & $5{,}00 \pm 1{,}03$ & 0,0088 & 568 \\
+v3b PPO continu & 0,622 & [0,601 ; 0,643] & 5,82 & & 0,0095 & 594 \\
+v4 PPO adverse$^{*}$ & 0,554 & [0,529 ; 0,581] & 4,15 & & 0,0113 & 625 \\
+\bottomrule
+\end{tabular}
+\caption{Simulateur provisoire, 100 séances de test, PnL en USDT, stock en BTC.
+$^{*}$v4 est entraîné sur le simulateur adverse, où il obtient un Sharpe de 3,49 contre 0,93 pour v3.}
+\label{tab:final}
+\end{table}
+
+\begin{description}[leftmargin=0pt]
+  \item[v0 — références.] Deux cotations fixes et la formule d'Avellaneda-Stoikov, dont $\gamma$ est choisi sur la validation
+  ($\gamma = 0{,}001$). La formule a le meilleur Sharpe et le plus petit stock : c'est normal, le simulateur suit exactement ses hypothèses.
+  \item[v1 — Q-learning tabulaire.] État réduit à 30 cases. Il apprend à vendre serré quand il est long et à acheter serré
+  quand il est court ; il bat les cotations fixes mais pas la formule. Réentraîné sur le marché calibré (v1-calibre) :
+  Sharpe 3,29 contre 6,00 pour la formule et 1,42 pour le naïf $\pm2$, même conclusion.
+  \item[v2 — DQN.] État continu. Il ne bat v1 sur aucune des trois graines d'entraînement : le déséquilibre et la tendance
+  n'apportent rien dans ce simulateur.
+  \item[v3 — PPO.] Marchés variés à l'entraînement, $\varphi = 10$. Meilleur point sur une graine, mais très sensible à la graine
+  ($5{,}00 \pm 1{,}03$). v3b, à actions continues, est proche.
+  \item[v4 — PPO avec sélection adverse.] Sur le simulateur adverse, il est la seule version qui reste performante
+  (Sharpe 3,49 ; v3 0,93 ; v1 0,27) : l'apprentissage devient utile quand les hypothèses de la formule tombent.
+\end{description}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\linewidth]{p4-01_frontiere.png}
+\caption{Frontière PnL / stock : en faisant varier $\gamma$, la formule d'Avellaneda-Stoikov trace une frontière que tous
+les agents laissent au-dessus d'eux. Réduire le stock coûte peu de PnL.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{p4-01_courbes.png}
+\caption{Courbes d'apprentissage : v1 est lent mais stable ; les réseaux atteignent le même niveau en cinq fois moins de pas,
+mais dépendent fortement de la graine.}
+\end{figure}
+
+% ================================================================== 7
+\section{Robustesse}
+\subsection{Tests de stress}
+Toutes les versions passent par les mêmes cinq scénarios et les mêmes 100 graines. Le marché est modifié après la création
+de l'environnement : l'agent voit la volatilité monter, et la formule garde ses paramètres calibrés.
+\begin{table}[H]
+\centering\small
+\begin{tabular}{l r r r r r}
+\toprule
+Sharpe & Référence & Volatilité $\times2$ & Chute de 1\,\% & Liquidité $\div2$ & Frais 0,02\,\% (PnL) \\
+\midrule
+v0 naïf $\pm2$ & 2,32 & 1,22 & 0,10 & 1,42 & $-11{,}04$ \\
+v0 Avellaneda-Stoikov & 10,19 & 5,51 & 3,80 & 5,75 & $-10{,}14$ \\
+v1 Q-learning & 5,91 & 2,75 & 0,71 & 3,45 & $-10{,}90$ \\
+v2 DQN & 4,84 & 1,75 & 1,42 & 2,93 & $-11{,}66$ \\
+v3 PPO & 6,08 & 2,36 & 1,37 & 3,42 & $-10{,}31$ \\
+v3b PPO continu & 5,82 & 3,02 & 1,18 & 3,31 & $-10{,}79$ \\
+v4 PPO adverse & 4,15 & 2,04 & 0,63 & 2,28 & $-11{,}44$ \\
+\bottomrule
+\end{tabular}
+\caption{Sharpe par scénario (dernière colonne : PnL moyen en USDT par séance avec frais).}
+\end{table}
+\begin{itemize}
+  \item Le classement tient sous volatilité doublée et liquidité réduite ; le Sharpe est à peu près divisé par deux.
+  \item \textbf{Avec 0,02\,\% de frais, toutes les versions perdent} 10 à 12\USDT par séance : les frais d'une exécution
+  (environ 0,019\USDT) valent une vingtaine de fois le gain moyen par exécution.
+  \item La chute de 1\,\% révèle que \textbf{v2 et v3b sont en moyenne à découvert} (environ 1,5 ordre) : un pari directionnel caché.
+\end{itemize}
+
+\subsection{Journée hors échantillon (9 décembre 2026)}
+\label{sec:hors}
+Une journée complète de bougies d'une seconde (Binance public data), jamais utilisée pour régler quoi que ce soit.
+\begin{itemize}
+  \item $\sigma$ vaut 7,3\USDT$/\sqrt{\mathrm{s}}$ au lieu de 11,0, avec un facteur 5 entre l'heure la plus calme et la plus agitée.
+  \item \textbf{Le modèle calibré surestime les exécutions de 2,3 à 3,4 fois} (0,20 ; 0,11 ; 0,06 mesurées contre 0,47 ; 0,32 ; 0,21).
+  \item En rejouant les prix réels de la journée, le classement tient (Avellaneda-Stoikov 5,1 ; v3 5,1 ; v1 5,0) ;
+  avec les exécutions réellement mesurées ce jour-là, le PnL est divisé par 2,2 à 3,1.
+\end{itemize}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{p3-03_hors_echantillon.png}
+\caption{Hors échantillon : la volatilité varie fortement dans la journée et le modèle d'exécution calibré sur 11 minutes est optimiste.}
+\end{figure}
+
+% ================================================================== 8
+\section{Expliquer les décisions de l'agent}
+\label{sec:xai}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{politique_v3.png}
+\caption{Carte de politique de v3 (à gauche) et de la formule (à droite), selon le stock et le temps restant :
+même sens de décalage dans 84\,\% des cases.}
+\end{figure}
+v3 a retrouvé la logique du prix de réservation : long, il rapproche son prix de vente ; court, son prix d'achat. Il en diffère
+de deux façons : il décale moins côté long, et il continue à décaler en fin de séance, alors que le risque de stock y disparaît.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{p4-02_permutation.png}
+\caption{Importance par permutation (méthode agnostique et globale vue en cours) : la valeur prédite dépend surtout du stock,
+mais les actions changent aussi quand on mélange la tendance (55\,\%) ou le déséquilibre (33\,\%), qui ne prédisent rien dans ce simulateur.}
+\end{figure}
+
+% ================================================================== 9
+\section{Option : exécution optimale d'un gros ordre}
+Deuxième volet du sujet : vendre 10\BTC en 10 minutes (20 pas de 30 s) en limitant l'impact, dans le modèle d'Almgren et Chriss (2000).
+L'impact temporaire $\eta$ et permanent $\gamma$ sont choisis (non calibrés) ; l'objectif est $\mathbb{E}[C] + \lambda\,\mathrm{Var}[C]$.
+\begin{table}[H]
+\centering\small
+\begin{tabular}{l r r r}
+\toprule
+Stratégie & Coût moyen (bp) & Écart type (bp) & Objectif $\mathbb{E}+\lambda\mathrm{Var}$ (USDT) \\
+\midrule
+Vente immédiate & 39,98 & 0 & 1\,870,0 \\
+TWAP (vitesse constante) & 4,03 & 31,87 & 327,9 \\
+Almgren-Chriss (optimum) & 4,56 & 25,21 & 302,5 \\
+\textbf{PPO} (3 graines) & 4,54 à 4,55 & 25,25 à 25,31 & \textbf{302,5 à 302,6} \\
+\bottomrule
+\end{tabular}
+\caption{5\,000 graines de test, même bruit de prix pour toutes les stratégies.}
+\end{table}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{p3-04_execution.png}
+\caption{PPO retrouve seul la trajectoire d'Almgren-Chriss : vendre deux fois plus vite que le TWAP au début, puis ralentir.}
+\end{figure}
+
+% ================================================================== 10
+\section{Session en direct avec argent fictif}
+Le bot v3 a tourné 10 minutes sur le flux public Binance (6 décembre 2026, aucune clé, aucun ordre envoyé), exécutions simulées
+quand une transaction réelle traverse sa cotation. Résultat : $-0{,}21$\USDT pour 80 exécutions, stock maîtrisé. La session se
+rejoue à l'identique hors connexion. Mesuré contre le prix moyen juste après, \textbf{une exécution rapporte $+1{,}03$\USDT/BTC dans
+le simulateur, mais de $-0{,}3$ à $-2{,}3$\USDT/BTC sur le vrai marché} pour les cinq bots : c'est la sélection adverse.
+v4 divise cette perte par deux ; son PnL positif sur la session ($+0{,}86$\USDT) vient toutefois de son stock vendeur pendant une baisse.
+
+% ================================================================== 11
+\section{Limites, risques et réglementation}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.2cm} L L}
+\toprule
+Limite & Mesure & Conséquence \\
+\midrule
+Sélection adverse absente & $+1{,}03$\USDT/BTC par exécution simulée, $-0{,}3$ à $-2{,}3$ en réel & PnL simulé optimiste ; v4 réduit la perte de moitié \\
+Frais supposés nuls & 0,02\,\% : toutes les versions perdent 10 à 12\USDT par séance & la stratégie n'existe qu'avec des frais maker nuls \\
+File d'attente ignorée & session PEPEUSDT : 0 exécution en 10 minutes, file de 114\,000\USDT & l'écart réel est réservé aux premiers de la file \\
+Calibration courte & hors échantillon, exécutions surestimées 2 à 3 fois & calibrer sur plusieurs journées \\
+\bottomrule
+\end{tabularx}
+\caption{Limites chiffrées et leurs conséquences.}
+\end{table}
+
+\paragraph{Cadre réglementaire.} Si le bot passait en réel pour une entreprise d'investissement, l'article 17 de MiFID II imposerait
+des systèmes résilients soumis à des seuils et limites, empêchant les ordres erronés, testés et surveillés ; la notification de
+l'activité algorithmique ; des enregistrements horodatés ; et, pour une stratégie de tenue de marché, une cotation continue pendant
+une part fixée des heures de négociation et un accord écrit avec la plateforme (normes techniques RTS 6 et RTS 8). Le BTC au comptant
+relève toutefois du règlement MiCA, qui réserve depuis le 30 décembre 2024 les services sur cryptoactifs aux prestataires agréés et
+interdit les abus de marché. Notre projet reprend déjà certains de ces principes : limite de stock, arrêt possible, journal horodaté
+de chaque session, rejeu identique, et simulation uniquement.
+
+% ================================================================== 12
+\section{Conclusion}
+\begin{enumerate}
+  \item Les agents appris retrouvent la logique de la théorie : prix de réservation pour la tenue de marché, trajectoire
+        d'Almgren-Chriss pour l'exécution.
+  \item Ils battent nettement les cotations fixes, mais pas la formule d'Avellaneda-Stoikov tant que le marché suit ses hypothèses.
+  \item L'intérêt de l'apprentissage apparaît quand ces hypothèses tombent : v4 est le meilleur sur le simulateur avec sélection adverse.
+  \item Le passage au réel bute sur trois points mesurés : sélection adverse, frais et file d'attente ; et un modèle calibré sur
+        11 minutes ne tient pas une journée.
+\end{enumerate}
+
+% ------------------------------------------------------------------ références
+\section*{Références}
+\addcontentsline{toc}{section}{Références}
+\small
+\begin{itemize}[leftmargin=*]
+  \item M. Avellaneda, S. Stoikov (2008). High-frequency trading in a limit order book. \emph{Quantitative Finance}, 8(3), 217--224.
+  \item T. Spooner, J. Fearnley, R. Savani, A. Koukorinis (2018). Market Making via Reinforcement Learning. AAMAS 2018.
+  \item R. Almgren, N. Chriss (2000). Optimal execution of portfolio transactions. \emph{Journal of Risk}, 3(2), 5--39.
+  \item V. Mnih et al. (2015). Human-level control through deep reinforcement learning. \emph{Nature}, 518, 529--533.
+  \item J. Schulman et al. (2017). Proximal Policy Optimization Algorithms. arXiv 1707.06347.
+  \item ESMA, Interactive Single Rulebook, MiFID II article 17 (trading algorithmique).
+  \item AMF, dossier « MiCA » : prestataires de services sur cryptoactifs et abus de marché.
+  \item Binance, données publiques (\url{https://data.binance.vision}) et flux websocket public.
+\end{itemize}
+\normalsize
+
+% ------------------------------------------------------------------ annexe
+\appendix
+\section{Reproduire les résultats}
+\label{sec:repro}
+\small
+\begin{tabular}{>{\ttfamily}l l}
+uv sync \&\& uv run pytest -q & installation et 132 tests \\
+uv run python scripts/train\_v0.py & références v0 \\
+uv run python scripts/train\_v1.py [-{}-marche calibre] & v1 (ou v1-calibre) \\
+uv run python scripts/compare.py & registre et règle de passage \\
+uv run python scripts/robustesse.py -{}-jour data/... & stress et journée hors échantillon \\
+uv run python scripts/train\_exec.py report & exécution optimale \\
+uv run python scripts/figures\_finales.py & tableau final et figures \\
+uv run python scripts/paper\_live.py replay sessions/... & rejeu de la session en direct \\
+\end{tabular}
+
+\vspace{6pt}
+Les notebooks \texttt{01\_calibration}, \texttt{03\_robustesse} et \texttt{04\_resultats} lisent les résultats rangés
+dans \texttt{models/} et s'exécutent en quelques secondes.
+\normalsize
+
+\end{document}

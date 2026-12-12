@@ -1,0 +1,59 @@
+% Style commun aux documents du groupe 1 (XeLaTeX)
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{groupe1}[2026/12/12 Style des documents du groupe 1]
+
+\RequirePackage{fontspec}
+\RequirePackage{unicode-math}
+\setmainfont{Latin Modern Roman}
+\setsansfont{Latin Modern Sans}
+\setmonofont{Latin Modern Mono}
+\setmathfont{Latin Modern Math}
+\RequirePackage{polyglossia}
+\setmainlanguage{french}
+
+\RequirePackage[a4paper, margin=2.4cm, headheight=14pt]{geometry}
+\RequirePackage{microtype}
+\RequirePackage{xcolor}
+\definecolor{bleu}{HTML}{1C4E80}
+\definecolor{sarcelle}{HTML}{0B7A6E}
+\definecolor{corail}{HTML}{C0392B}
+\definecolor{gris}{HTML}{5F6B73}
+\definecolor{fond}{HTML}{F2F6F8}
+
+\RequirePackage{graphicx}
+\RequirePackage{booktabs}
+\RequirePackage{tabularx}
+\RequirePackage{array}
+\RequirePackage{multirow}
+\RequirePackage{caption}
+\RequirePackage{float}
+\captionsetup{font=small, labelfont={bf,color=bleu}, labelsep=period}
+\RequirePackage{enumitem}
+\setlist{itemsep=2pt, topsep=4pt}
+\RequirePackage{amsmath}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{fancyhdr}
+\RequirePackage{titlesec}
+\RequirePackage{csquotes}
+\RequirePackage[hidelinks]{hyperref}
+\hypersetup{colorlinks=true, linkcolor=bleu, urlcolor=sarcelle, citecolor=bleu}
+
+\titleformat{\section}{\Large\bfseries\color{bleu}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries\color{bleu!85!black}}{\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{gris}}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+
+\newtcolorbox{formule}[1][]{enhanced, colback=fond, colframe=bleu!60, boxrule=0.6pt, arc=2pt,
+  left=8pt, right=8pt, top=4pt, bottom=4pt, fonttitle=\bfseries\small, title={#1}}
+\newtcolorbox{alire}[1][À retenir]{enhanced, colback=sarcelle!6, colframe=sarcelle, boxrule=0.6pt, arc=2pt,
+  left=8pt, right=8pt, top=4pt, bottom=4pt, fonttitle=\bfseries\small, title={#1}}
+\newtcolorbox{attention}[1][Limite]{enhanced, colback=corail!5, colframe=corail!80, boxrule=0.6pt, arc=2pt,
+  left=8pt, right=8pt, top=4pt, bottom=4pt, fonttitle=\bfseries\small, title={#1}}
+
+\RequirePackage{xspace}
+\newcommand{\USDT}{\,USDT\xspace}
+\newcommand{\BTC}{\,BTC\xspace}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.15}

@@ -26,3 +26,13 @@ sessions_test/
 scan_marche.csv
 actifs_classement.csv
 models/robustesse/cache/
+
+# LaTeX : fichiers intermédiaires
+rapport/**/*.aux
+rapport/**/*.log
+rapport/**/*.out
+rapport/**/*.toc
+rapport/*.aux
+rapport/*.log
+rapport/*.out
+rapport/*.toc

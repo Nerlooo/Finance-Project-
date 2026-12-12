@@ -1,0 +1,112 @@
+\documentclass[11pt]{article}
+\usepackage{../groupe1}
+\pagestyle{fancy}\fancyhf{}
+\lhead{\small\color{gris}Fiche de lecture P0-04}
+\rhead{\small\color{gris}Groupe 1 — UE Finance et analyse de données}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries\color{bleu} Fiche de lecture : Spooner et al. (2018)}\\[4pt]
+{\large Market Making via Reinforcement Learning}
+\end{center}
+
+\begin{tcolorbox}[enhanced, colback=fond, colframe=gris!50, boxrule=0.4pt, arc=2pt]
+\small
+\textbf{Référence} : T.~Spooner, J.~Fearnley, R.~Savani, A.~Koukorinis, \emph{Market Making via Reinforcement Learning},
+AAMAS 2018 (arXiv 1804.04216).\\
+\textbf{Lecteur} : Lorenzo (fil B). \quad \textbf{Relecteur} : Quentin.\\
+\textbf{Tâche} : P0-04. Sert à P0-05 (MDP), P2-02 (v1) et P3-02 (v3).
+\end{tcolorbox}
+
+\section{Le problème}
+Construire un teneur de marché par apprentissage par renforcement (différences temporelles) qui reste rentable
+hors échantillon tout en limitant son stock.
+
+\section{Les données et le simulateur}
+\begin{itemize}
+  \item Dix actions de quatre secteurs, huit mois de données de 2010 (janvier à août), cinq meilleures limites du carnet.
+  \item Le simulateur rejoue le carnet historique. Les ordres de l'agent ne font pas bouger le marché (ordres de petite
+        taille). Les annulations sont supposées réparties uniformément dans la file d'attente.
+\end{itemize}
+
+\section{L'état}
+\begin{itemize}
+  \item \textbf{État de l'agent} : stock, distances de cotation actuelles normalisées par l'écart.
+  \item \textbf{État du marché} : écart bid-ask, variation du mid, déséquilibre du carnet, volume signé, volatilité, RSI.
+  \item Représentation retenue : combinaison linéaire de codages en tuiles (« LCTC ») sur l'état de l'agent,
+        du marché et l'état complet, avec 32 tuilages.
+\end{itemize}
+
+\section{Les actions}
+\textbf{Dix actions}. Les actions 0 à 8 posent un bid et un ask à des décalages fixes du mid, mis à l'échelle par la
+moyenne mobile du demi-écart : cotations serrées, larges ou asymétriques. L'action 9 envoie un ordre au marché qui
+solde une fraction du stock.
+
+\section{La récompense}
+Avec $\Psi$ le PnL incrémental, $\mathit{Inv}$ le stock et $\Delta m$ la variation du mid :
+\begin{formule}[Trois récompenses comparées]
+\begin{align*}
+\text{PnL simple :}\quad & r = \Psi \\
+\text{Amortie symétrique :}\quad & r = \Psi - \eta\,\mathit{Inv}\,\Delta m \\
+\text{\textbf{Amortie asymétrique} :}\quad & r = \Psi - \max(0,\ \eta\,\mathit{Inv}\,\Delta m)
+\end{align*}
+\end{formule}
+La version asymétrique retire les gains « spéculatifs » dus au stock, mais garde les pertes : l'agent n'est plus
+incité à parier sur la direction du prix. C'est elle qui donne les meilleurs résultats ajustés du risque.
+
+\section{Les algorithmes}
+Q-learning, SARSA, R-learning et leurs variantes (Double Q, Expected SARSA, Double R), avec traces d'éligibilité
+($\lambda = 0{,}96$, $\gamma = 0{,}97$, $\alpha = 0{,}001$).
+
+\section{Les résultats (HSBA.L, hors échantillon)}
+PnL journalier normalisé par l'écart moyen (en unités de $10^4$, écart type entre parenthèses) et position absolue moyenne (MAP) :
+\begin{table}[H]
+\centering\small
+\begin{tabular}{l r r}
+\toprule
+Stratégie & PnL normalisé & MAP \\
+\midrule
+Décalage fixe 1 & $-20{,}95$ (17,52) & 3\,646 \\
+Décalage fixe 2 & 2,97 (13,12) & 3\,373 \\
+Décalage fixe 5 & 2,80 (10,30) & 2\,678 \\
+Apprentissage en ligne (Abernethy et Kale) & 1,66 (22,48) & 7\,330 \\
+Q-learning de base & $-12{,}65$ (124,26) & \\
+\textbf{Agent consolidé} & \textbf{15,43 (13,01)} & \textbf{104} \\
+\bottomrule
+\end{tabular}
+\caption{Résultats hors échantillon de l'article sur HSBA.L.}
+\end{table}
+
+\begin{alire}[Lecture]
+L'agent consolidé (récompense asymétrique, état LCTC, SARSA) gagne plus que toutes les références, avec un stock moyen
+environ 25 fois plus petit. L'agent de base, avec seulement le PnL comme récompense, est très instable. Apprendre sur
+l'état complet sans représentation adaptée échoue aussi ($-35{,}83$).
+\end{alire}
+
+\section{Ce que nous réutilisons}
+\begin{enumerate}
+  \item \textbf{L'espace d'actions} : 9 paires de décalages + 1 action spéciale. Notre action 9 est « ne pas coter »
+        plutôt qu'un ordre au marché (P0-05).
+  \item \textbf{La récompense} : PnL moins une pénalité de stock. La version asymétrique est une variante à tester en v3 (P3-02).
+  \item \textbf{Les variables d'état} : stock, temps, volatilité, déséquilibre, tendance courte.
+  \item \textbf{Le protocole} : références à décalage fixe, évaluation hors échantillon, PnL et position absolue moyenne.
+\end{enumerate}
+
+\begin{attention}[Limites à garder en tête]
+\begin{itemize}[leftmargin=*]
+  \item L'agent n'a aucun impact sur le marché ; la file d'attente est approximée.
+  \item Données de 2010 sur des actions, pas de cryptoactifs.
+  \item Codage en tuiles et non réseaux profonds : nos v2 et v3 (DQN, PPO) vont plus loin, comme le suggèrent les auteurs.
+\end{itemize}
+\end{attention}
+
+\section{Deux questions pour Quentin}
+\begin{enumerate}
+  \item Pourquoi une récompense égale au seul PnL donne-t-elle un agent aussi instable (écart type 124) ?
+  \item Que gagne-t-on à amortir seulement les gains spéculatifs, et pas aussi les pertes ?
+\end{enumerate}
+
+\end{document}
