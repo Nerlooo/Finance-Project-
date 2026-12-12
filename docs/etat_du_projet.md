@@ -43,6 +43,7 @@ src/finance_project/live/micro.py      v5 : teneur de marché de microstructure,
 src/finance_project/env/mm_env.py      MarketMakingEnv (Gymnasium)            — P1-03 ✔
 src/finance_project/eval/evaluate.py   evaluate() commune à toutes les versions — P1-04 ✔
 src/finance_project/agents/baselines.py  bot v0 : naïf ±1, ±2, Avellaneda-Stoikov — P2-01 ✔
+src/finance_project/env/exec_env.py    P3-04 : environnement d'exécution optimale (Almgren-Chriss), références — ✔
 src/finance_project/eval/robustness.py scénarios de stress, rejeu réel, stock au moment du choc — P3-03 ✔
 src/finance_project/eval/plots.py      trace, figure et animation d'un épisode — P2-04 ✔
 src/finance_project/agents/qlearning.py  bot v1 Q-learning                    — P2-02 ✔ (relu le 11 décembre)
@@ -52,6 +53,8 @@ src/finance_project/live/paper.py      simulation en direct, argent fictif    �
 scripts/random_policy.py               10 épisodes aléatoires + figure
 scripts/train_v0.py                    v0 : règle γ (validation), évalue les 3 références ; `--marche provisoire|calibre`
 scripts/compare.py                     tableau de toutes les versions par marché ; `--regle A B` ; `--ecrire`
+scripts/train_exec.py                  P3-04 : exécution optimale, PPO contre TWAP et Almgren-Chriss -> models/execution/
+scripts/figures_finales.py             P4-01, P4-02 : tableau final, courbes, frontière, animation v0/v3, carte et permutation de v3
 scripts/robustesse.py                  P3-03 : version × scénario de stress + rejeu réel -> models/robustesse/resultats.json (reprend son cache)
 scripts/plot_episode.py                v0 contre v1 sur la même séance : figures/episode_v0_v1.png et .gif
 scripts/train_v1.py                    entraîne, évalue et range v1
@@ -69,11 +72,13 @@ sessions/20261206-162923_v3/           session réelle de 10 min (v3) + analyse.
 sessions/20261206-185921_v4_PEPEUSDT/  session réelle PEPE (v4) : 0 exécution, file d'attente ; notes.md
 sessions/                              sessions en direct enregistrées (sessions_test/ : hors Git)
 tests/test_env.py, test_evaluate.py, test_qlearning.py, test_dqn.py, test_ppo.py, test_paper.py, test_adverse.py, test_micro.py,
-test_market.py, test_calibration.py, test_baselines.py, test_compare.py, test_plots.py              123 tests
+test_market.py, test_calibration.py, test_baselines.py, test_compare.py, test_plots.py, test_robustness.py, test_exec_env.py   132 tests
 models/aleatoire/                      politique aléatoire (contrôle), simulateur provisoire
 models/aleatoire_calibre/              politique aléatoire (contrôle), marché calibré
 models/v0/                             références v0 sur le simulateur provisoire : naif_1/, naif_2/, avellaneda_stoikov/
 models/v0_calibre/                     références v0 sur le marché calibré
+models/execution/                      P3-04 : 3 graines PPO, resultats.json, notes.md
+models/final/synthese.json             P4-01, P4-02 (lu par notebooks/04_resultats.ipynb)
 models/robustesse/resultats.json      P3-03 : tableau version × scénario (lu par notebooks/03_robustesse.ipynb)
 models/v1_calibre/                     v1 réentraîné sur le marché calibré (train_v1.py --marche calibre)
 models/v1/                             bot v1 (étiquette Git v1) ; seeds_summary.json = v1 sur 3 graines
@@ -425,11 +430,19 @@ v1, v2, v3 et v3b sont saisis dans le registre du site. **v2 ne bat pas v1** (se
 - Les chiffres de v1 à v4 viennent de `stub.py` ; le marché calibré est livré mais ces versions n'y sont pas
   encore réentraînées. La calibration repose sur 11 minutes de données : à refaire sur une journée complète.
 - Le bit de volatilité de v1 est inutile tant que σ est constant dans le simulateur.
+- **Hors échantillon (9 décembre, 24 h)** : σ 7,3 au lieu de 11,0 USDT/√s ; **le modèle d'exécution calibré surestime les
+  exécutions de 2,3 à 3,4 fois** (0,20 / 0,11 / 0,06 mesurées contre 0,47 / 0,32 / 0,21) ; classement des bots inchangé
+  (A-S, v3, v1 en tête), PnL divisé par 2,2 à 3,1 avec les exécutions réelles. Recalibrer sur plusieurs journées.
+- **P3-04 (option, exécution optimale, `models/execution/`)** : PPO retrouve la trajectoire d'Almgren-Chriss (objectif
+  302,5 USDT, identique à l'optimum) ; TWAP 327,9 ; vente immédiate 1 870. Impact choisi, non calibré.
+- **P4-01, P4-02, P4-03** : `notebooks/04_resultats.ipynb`, `scripts/figures_finales.py`, `docs/limites.md`. v3 a le même sens
+  de décalage que la formule dans 84 % des cases ; sa politique réagit à la tendance et au déséquilibre (bruit).
+- **Relecture P4-04, v4, v5b** : `docs/relecture_p4_lorenzo.md` (tout se reproduit ; le +0,86 de v4 en réel vient du stock).
 - **P3-03 (robustesse, `notebooks/03_robustesse.ipynb`)** : classement stable sous volatilité ×2 et liquidité ÷ 2 ;
   **avec 0,02 % de frais, toutes les versions perdent** (−10 à −12 USDT par séance sur le provisoire, −1 à −2 sur le
   calibré) ; la chute de 1 % révèle que **v2 et v3b sont en moyenne à découvert** (−0,0017 et −0,0015 BTC sur l'épisode),
   pari directionnel caché ; rejeu de la session du 6 décembre : toutes positives, non départageables (une session de
-  11 minutes). **Reste** : deuxième journée réelle (Binance injoignable depuis l'espace d'exécution), P3-03 étape 1.
+  11 minutes). Deuxième journée réelle : faite (ligne ci-dessus).
 - v0 livré : sur les deux simulateurs browniens, Avellaneda-Stoikov a le meilleur Sharpe. L'intérêt de
   l'apprentissage reste à montrer là où la formule perd ses hypothèses (simulateur adverse, rejeu réel) :
   évaluer v0 sur `AdverseMarketSim` et sur la session rejouée serait la comparaison la plus parlante.

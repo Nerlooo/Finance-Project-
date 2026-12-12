@@ -31,6 +31,9 @@ uv run python scripts/train_v1.py --marche calibre      # le même sur le march�
 uv run python scripts/compare.py --regle v0/avellaneda_stoikov v1   # registre par marché + règle de passage
 uv run python scripts/plot_episode.py                   # v0 contre v1 sur la même séance (PNG + GIF)
 uv run python scripts/robustesse.py                      # P3-03 : tests de stress et rejeu réel (environ 10 min)
+uv run python scripts/robustesse.py --jour data/binance/BTCUSDT-1s-2026-12-09.zip   # + journée hors échantillon
+uv run python scripts/train_exec.py train --seed 0      # P3-04 : exécution optimale (puis seeds 1, 2, puis « report »)
+uv run python scripts/figures_finales.py                # P4-01, P4-02 : tableau final et figures (environ 5 min)
 uv run python scripts/paper_live.py replay sessions/20261206-162923_v3 --speed 20 --plot   # démo hors connexion
 uv run --with nbconvert --with ipykernel jupyter nbconvert --execute --to notebook --inplace notebooks/01_calibration.ipynb
 ```
