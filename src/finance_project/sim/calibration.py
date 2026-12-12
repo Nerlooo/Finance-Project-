@@ -123,6 +123,34 @@ def load_binance_day(day: str, symbol: str = "BTCUSDT", cache: Path | str = "dat
                       trades, f"Binance public data {symbol} {day}")
 
 
+def load_binance_klines(path: Path | str, symbol: str = "BTCUSDT") -> MarketData:
+    """Journée de bougies d'une seconde déjà téléchargée (BTCUSDT-1s-AAAA-MM-JJ.zip ou .csv), sans aggTrades.
+
+    mid ≈ cours de clôture de chaque seconde. Pour la courbe d'exécution, chaque seconde est résumée par deux
+    transactions fictives : une vendeuse au plus bas et une acheteuse au plus haut de la seconde. C'est exactement
+    ce que regarde la règle de traversée de `fill_curve` (prix vendeur le plus bas, prix acheteur le plus haut),
+    à une approximation près : le plus bas peut venir d'un acheteur agresseur (écart du marché ≈ 0,01 USDT sur BTC).
+    """
+    path = Path(path)
+    if path.suffix == ".zip":
+        k = _read_zip_csv(path.read_bytes(), KLINES_COLS)
+    else:
+        k = pd.read_csv(path, header=None).iloc[:, : len(KLINES_COLS)]
+        k.columns = KLINES_COLS
+    open_ms = _to_ms(k["open_time"].to_numpy(np.int64))
+    ts = _to_ms(k["close_time"].to_numpy(np.int64)) + 1        # fin de chaque seconde
+    n = len(ts)
+    mid_ts = open_ms + 500                                     # milieu de la seconde : dans (ts[i-1], ts[i]]
+    trades = pd.DataFrame({
+        "ts_ms": np.r_[mid_ts, mid_ts],
+        "price": np.r_[k["low"].astype(float).to_numpy(), k["high"].astype(float).to_numpy()],
+        "qty": np.zeros(2 * n),
+        "buyer_maker": np.r_[np.ones(n, int), np.zeros(n, int)],
+    }).sort_values("ts_ms", kind="stable").reset_index(drop=True)
+    return MarketData(ts, k["close"].astype(float).to_numpy(), np.full(n, np.nan), np.full(n, np.nan),
+                      trades, f"Binance public data {symbol}, bougies 1 s, {path.name}")
+
+
 # ----------------------------------------------------------------------------- estimations
 def estimate_sigma(mid: np.ndarray, dt: float = 1.0) -> float:
     """Volatilité du mid en USDT/√s (mouvement brownien arithmétique, comme le simulateur)."""

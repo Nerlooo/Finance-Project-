@@ -156,8 +156,8 @@ Tous les chiffres actuels viennent de `stub.py`. Une fois `MarketSim` branché :
       changements dans `mm_env.py` ; la chute de 1 % enveloppe `sim.step` (`eval/robustness.py`, `add_shock`).
 - [x] v0 à v4 évalués dans tous les scénarios avec `evaluate()` et les mêmes graines de test ; le scénario de
       référence redonne le registre au bit près (contrôlé dans le notebook).
-- [ ] Deuxième journée réelle : à télécharger depuis un PC (`load_binance_day`), puis
-      `scripts/robustesse.py --session ...` (le rejeu accepte aussi un `MarketData`).
+- [x] Deuxième journée réelle (9 décembre, bougies 1 s, `data/binance/`, hors Git) : `load_binance_klines`,
+      `scripts/robustesse.py --jour data/binance/BTCUSDT-1s-2026-12-09.zip` ; notebook 03, section 5.
 
 ---
 

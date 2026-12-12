@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-11",
+  "date": "2026-12-12",
   "graines": {
     "premiere": 10000,
     "derniere": 10099,
@@ -1097,6 +1097,315 @@
         "q_abs_max_mean": 0.01024,
         "reward_mean": 1.264916,
         "trades_mean": 199.81
+      }
+    }
+  },
+  "hors_echantillon": {
+    "jour": "data/binance/BTCUSDT-1s-2026-12-09.zip",
+    "T": 300,
+    "controles": {
+      "source": "Binance public data BTCUSDT, bougies 1 s, BTCUSDT-1s-2026-12-09.zip",
+      "secondes": 86400,
+      "prix_min": 46832.76,
+      "prix_max": 51062.96,
+      "sigma_jour": 7.275263876730924,
+      "sigma_calibre": 10.9568,
+      "sigma_par_heure": [
+        3.719,
+        4.953,
+        5.151,
+        4.746,
+        3.473,
+        3.208,
+        3.23,
+        8.546,
+        5.196,
+        4.585,
+        8.131,
+        4.425,
+        8.443,
+        7.061,
+        10.73,
+        8.911,
+        6.833,
+        6.896,
+        4.238,
+        16.154,
+        10.34,
+        10.224,
+        4.371,
+        4.83
+      ],
+      "variance_ratio": {
+        "1": 7.275263876730924,
+        "5": 7.711852242249184,
+        "10": 7.7199998308530855,
+        "30": 7.83916432574103
+      },
+      "niveaux_usdt": [
+        3.5,
+        7.0,
+        10.5
+      ],
+      "p_execution_mesuree": [
+        0.203,
+        0.1148,
+        0.0618
+      ],
+      "p_execution_modele": [
+        0.4736,
+        0.3233,
+        0.2116
+      ],
+      "recalibration_jour": {
+        "sigma": 7.275263876730924,
+        "A": 0.41857041304041503,
+        "k": 0.17789844209545352,
+        "tick": 3.0
+      },
+      "calibre": {
+        "sigma": 10.9568,
+        "A": 1.0541,
+        "k": 0.14185,
+        "tick": 3.5
+      }
+    },
+    "jour_calibre": {
+      "aleatoire": {
+        "pnl_mean": 1.125811,
+        "pnl_ci95": [
+          0.925545,
+          1.327324
+        ],
+        "pnl_std": 1.017593,
+        "sharpe_mean": 2.372407,
+        "q_abs_mean": 0.006167,
+        "q_abs_max_mean": 0.01288,
+        "reward_mean": 0.273099,
+        "trades_mean": 181.42
+      },
+      "v0_naif2": {
+        "pnl_mean": 1.408879,
+        "pnl_ci95": [
+          1.187341,
+          1.648523
+        ],
+        "pnl_std": 1.16862,
+        "sharpe_mean": 2.66811,
+        "q_abs_mean": 0.0065,
+        "q_abs_max_mean": 0.01388,
+        "reward_mean": 0.4711,
+        "trades_mean": 194.06
+      },
+      "v0_as": {
+        "pnl_mean": 1.418415,
+        "pnl_ci95": [
+          1.319512,
+          1.520638
+        ],
+        "pnl_std": 0.511422,
+        "sharpe_mean": 5.143611,
+        "q_abs_mean": 0.002527,
+        "q_abs_max_mean": 0.00836,
+        "reward_mean": 1.265879,
+        "trades_mean": 189.37
+      },
+      "v1_calibre": {
+        "pnl_mean": 1.318698,
+        "pnl_ci95": [
+          1.183969,
+          1.446787
+        ],
+        "pnl_std": 0.668339,
+        "sharpe_mean": 4.196907,
+        "q_abs_mean": 0.003144,
+        "q_abs_max_mean": 0.00874,
+        "reward_mean": 1.101758,
+        "trades_mean": 171.69
+      },
+      "v1": {
+        "pnl_mean": 1.389252,
+        "pnl_ci95": [
+          1.291218,
+          1.492467
+        ],
+        "pnl_std": 0.506005,
+        "sharpe_mean": 4.955935,
+        "q_abs_mean": 0.002552,
+        "q_abs_max_mean": 0.00705,
+        "reward_mean": 1.257844,
+        "trades_mean": 186.1
+      },
+      "v2": {
+        "pnl_mean": 1.295921,
+        "pnl_ci95": [
+          1.159095,
+          1.452766
+        ],
+        "pnl_std": 0.757792,
+        "sharpe_mean": 4.261927,
+        "q_abs_mean": 0.002934,
+        "q_abs_max_mean": 0.00837,
+        "reward_mean": 1.107589,
+        "trades_mean": 205.58
+      },
+      "v3": {
+        "pnl_mean": 1.328826,
+        "pnl_ci95": [
+          1.197971,
+          1.459169
+        ],
+        "pnl_std": 0.657642,
+        "sharpe_mean": 5.066792,
+        "q_abs_mean": 0.002373,
+        "q_abs_max_mean": 0.00733,
+        "reward_mean": 1.198412,
+        "trades_mean": 178.71
+      },
+      "v3b": {
+        "pnl_mean": 1.369782,
+        "pnl_ci95": [
+          1.257439,
+          1.486933
+        ],
+        "pnl_std": 0.576425,
+        "sharpe_mean": 4.80687,
+        "q_abs_mean": 0.002624,
+        "q_abs_max_mean": 0.00782,
+        "reward_mean": 1.219633,
+        "trades_mean": 187.61
+      },
+      "v4": {
+        "pnl_mean": 1.211369,
+        "pnl_ci95": [
+          1.074561,
+          1.354289
+        ],
+        "pnl_std": 0.707185,
+        "sharpe_mean": 3.196227,
+        "q_abs_mean": 0.003596,
+        "q_abs_max_mean": 0.00956,
+        "reward_mean": 0.941089,
+        "trades_mean": 183.72
+      }
+    },
+    "jour_recale": {
+      "aleatoire": {
+        "pnl_mean": 0.462273,
+        "pnl_ci95": [
+          0.28871,
+          0.669425
+        ],
+        "pnl_std": 0.97777,
+        "sharpe_mean": 1.20246,
+        "q_abs_mean": 0.004502,
+        "q_abs_max_mean": 0.00974,
+        "reward_mean": -0.01223,
+        "trades_mean": 68.26
+      },
+      "v0_naif2": {
+        "pnl_mean": 0.59072,
+        "pnl_ci95": [
+          0.419496,
+          0.807928
+        ],
+        "pnl_std": 1.011039,
+        "sharpe_mean": 1.485625,
+        "q_abs_mean": 0.004309,
+        "q_abs_max_mean": 0.00958,
+        "reward_mean": 0.149726,
+        "trades_mean": 67.8
+      },
+      "v0_as": {
+        "pnl_mean": 0.522427,
+        "pnl_ci95": [
+          0.443051,
+          0.607804
+        ],
+        "pnl_std": 0.424934,
+        "sharpe_mean": 2.213847,
+        "q_abs_mean": 0.002168,
+        "q_abs_max_mean": 0.00628,
+        "reward_mean": 0.411827,
+        "trades_mean": 65.75
+      },
+      "v1_calibre": {
+        "pnl_mean": 0.44742,
+        "pnl_ci95": [
+          0.353445,
+          0.552307
+        ],
+        "pnl_std": 0.513542,
+        "sharpe_mean": 1.707442,
+        "q_abs_mean": 0.002353,
+        "q_abs_max_mean": 0.00603,
+        "reward_mean": 0.333908,
+        "trades_mean": 52.82
+      },
+      "v1": {
+        "pnl_mean": 0.494166,
+        "pnl_ci95": [
+          0.412905,
+          0.593867
+        ],
+        "pnl_std": 0.464821,
+        "sharpe_mean": 2.028858,
+        "q_abs_mean": 0.002221,
+        "q_abs_max_mean": 0.0055,
+        "reward_mean": 0.39617,
+        "trades_mean": 63.32
+      },
+      "v2": {
+        "pnl_mean": 0.576257,
+        "pnl_ci95": [
+          0.448236,
+          0.762988
+        ],
+        "pnl_std": 0.837186,
+        "sharpe_mean": 1.865324,
+        "q_abs_mean": 0.002633,
+        "q_abs_max_mean": 0.00658,
+        "reward_mean": 0.427664,
+        "trades_mean": 74.69
+      },
+      "v3": {
+        "pnl_mean": 0.507928,
+        "pnl_ci95": [
+          0.410579,
+          0.633205
+        ],
+        "pnl_std": 0.577589,
+        "sharpe_mean": 2.265559,
+        "q_abs_mean": 0.001906,
+        "q_abs_max_mean": 0.00537,
+        "reward_mean": 0.423048,
+        "trades_mean": 61.5
+      },
+      "v3b": {
+        "pnl_mean": 0.479007,
+        "pnl_ci95": [
+          0.37462,
+          0.611958
+        ],
+        "pnl_std": 0.60466,
+        "sharpe_mean": 1.954645,
+        "q_abs_mean": 0.002189,
+        "q_abs_max_mean": 0.00581,
+        "reward_mean": 0.370322,
+        "trades_mean": 63.99
+      },
+      "v4": {
+        "pnl_mean": 0.390223,
+        "pnl_ci95": [
+          0.277403,
+          0.513379
+        ],
+        "pnl_std": 0.607962,
+        "sharpe_mean": 1.283186,
+        "q_abs_mean": 0.002893,
+        "q_abs_max_mean": 0.00698,
+        "reward_mean": 0.212586,
+        "trades_mean": 64.62
       }
     }
   }

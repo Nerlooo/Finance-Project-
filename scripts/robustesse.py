@@ -2,6 +2,7 @@
 
     uv run python scripts/robustesse.py                              # tout (environ 10 min sur 2 cœurs)
     uv run python scripts/robustesse.py --session sessions/<dossier> # autre session réelle à rejouer
+    uv run python scripts/robustesse.py --jour data/binance/BTCUSDT-1s-2026-12-09.zip   # + journée hors échantillon
 
 Chaque mesure est gardée dans models/robustesse/cache/ : une relance reprend là où le calcul s'est arrêté
 (--refaire pour tout recalculer). Le notebook notebooks/03_robustesse.ipynb lit resultats.json.
@@ -25,22 +26,60 @@ SESSION = "sessions/20261206-162923_v3"
 def _job(args):
     """Une mesure (bloc, version, scénario) ; résultat écrit dans le cache."""
     block, vname, market, scenario, session, path = args
+    overrides = {}
+    if block == "jour_recale":                      # A, k mesurés sur la journée elle-même
+        overrides = {k: v for k, v in _day_fit(session).items() if k in ("A", "k")}
     versions = {"provisoire": R.VERSIONS_PROVISOIRE, "calibre": R.VERSIONS_CALIBRE, "rejeu": R.VERSIONS_REJEU,
+                "jour_calibre": R.VERSIONS_REJEU, "jour_recale": R.VERSIONS_REJEU,
                 "stock_provisoire": R.VERSIONS_PROVISOIRE, "stock_calibre": R.VERSIONS_CALIBRE}
     v = next(x for x in versions[block] if x.name == vname)
     if block.startswith("stock_"):
         m = R.inventory_profile(v, market, load_seeds("test"))
         Path(path).write_text(json.dumps(m, ensure_ascii=False), encoding="utf-8")
         return block, vname, scenario, {"pnl_mean": m["effet_moyen_choc"], "sharpe_mean": m["q_signe_moyen_au_choc"] * 1000}
-    env = R.make_replay_env(session, v.continuous) if block == "rejeu" else R.make_env(market, scenario, v.continuous)
+    if block in ("rejeu", "jour_calibre", "jour_recale"):
+        env = R.make_replay_env(session, v.continuous, **overrides)
+    else:
+        env = R.make_env(market, scenario, v.continuous)
     m = R.measure(v, env, load_seeds("test"))
     Path(path).write_text(json.dumps(m, ensure_ascii=False), encoding="utf-8")
     return block, vname, scenario, m
 
 
+_FIT: dict = {}
+
+
+def _day_fit(path) -> dict:
+    """Calibration refaite sur la journée hors échantillon (pour comparer, jamais pour régler les bots)."""
+    if path not in _FIT:
+        from finance_project.sim.calibration import calibrate
+        _FIT[path] = calibrate(R.load_real(path))
+    return _FIT[path]
+
+
+def day_checks(path) -> dict:
+    """σ et probabilités d'exécution de la journée, comparées au marché calibré (configs/market.yaml)."""
+    import numpy as np
+    from finance_project.sim.calibration import estimate_sigma, fill_curve, variance_ratio
+    from finance_project.sim.market import load_market_config
+    md, cfg = R.load_real(path), load_market_config()
+    lv = np.array([1, 2, 3]) * cfg["tick"]
+    pb, pa = fill_curve(md, lv)
+    hours = [estimate_sigma(md.mid[i * 3600:(i + 1) * 3600]) for i in range(len(md.mid) // 3600)]
+    fit = _day_fit(path)
+    return {"source": md.source, "secondes": int(len(md.mid)), "prix_min": float(md.mid.min()), "prix_max": float(md.mid.max()),
+            "sigma_jour": estimate_sigma(md.mid), "sigma_calibre": cfg["sigma"],
+            "sigma_par_heure": [round(h, 3) for h in hours], "variance_ratio": variance_ratio(md.mid),
+            "niveaux_usdt": lv.tolist(), "p_execution_mesuree": ((pb + pa) / 2).round(4).tolist(),
+            "p_execution_modele": (1 - np.exp(-cfg["A"] * np.exp(-cfg["k"] * lv) * cfg["dt"])).round(4).tolist(),
+            "recalibration_jour": {k: fit[k] for k in ("sigma", "A", "k", "tick")},
+            "calibre": {k: cfg[k] for k in ("sigma", "A", "k", "tick")}}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--session", default=SESSION, help="dossier de session réelle à rejouer")
+    p.add_argument("--jour", default=None, help="journée de bougies 1 s à rejouer (hors échantillon)")
     p.add_argument("--refaire", action="store_true", help="ignore le cache et recalcule tout")
     p.add_argument("--processus", type=int, default=2)
     a = p.parse_args()
@@ -56,6 +95,10 @@ def main():
              for v in R.VERSIONS_REJEU]
     jobs += [(f"stock_{b}", v.name, b, "stock", a.session, str(CACHE / f"stock_{b}__{v.name}.json"))
              for b, vs in (("provisoire", R.VERSIONS_PROVISOIRE), ("calibre", R.VERSIONS_CALIBRE)) for v in vs]
+    if a.jour:
+        jtag = Path(a.jour).stem
+        jobs += [(b, v.name, "calibre", b, a.jour, str(CACHE / f"{b}_{jtag}__{v.name}.json"))
+                 for b in ("jour_calibre", "jour_recale") for v in R.VERSIONS_REJEU]
     todo = [j for j in jobs if not Path(j[-1]).exists()]
     print(f"{len(jobs) - len(todo)} mesures en cache, {len(todo)} à calculer")
     t0 = time.time()
@@ -80,6 +123,9 @@ def main():
         "rejeu": {"session": a.session, "symbole": meta.get("symbol"), "T": R.T_REPLAY,
                   "resultats": {j[1]: load(j) for j in jobs if j[0] == "rejeu"}},
     }
+    if a.jour:
+        out["hors_echantillon"] = {"jour": a.jour, "T": R.T_REPLAY, "controles": day_checks(a.jour),
+                                   **{b: {j[1]: load(j) for j in jobs if j[0] == b} for b in ("jour_calibre", "jour_recale")}}
     R.save(out, OUT)
     print(f"écrit {OUT} ({time.time() - t0:.0f} s)")
 

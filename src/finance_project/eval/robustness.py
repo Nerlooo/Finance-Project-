@@ -139,9 +139,25 @@ def make_env(market: str, scenario: str, continuous: bool = False, T: int = 1000
     return env
 
 
-def make_replay_env(session, continuous: bool = False, T: int = T_REPLAY) -> MarketMakingEnv:
-    """Rejeu d'une session réelle (dossier paper_live.py) avec A, k, tick, φ du marché calibré."""
-    sim = MarketSim.replay(session, horizon=T)
+_DAYS: dict = {}
+
+
+def load_real(source):
+    """Dossier de session (paper_live.py), journée de bougies 1 s (.zip/.csv) ou MarketData déjà chargé."""
+    from finance_project.sim.calibration import MarketData, load_binance_klines
+    if isinstance(source, MarketData):
+        return source
+    p = Path(source)
+    if p.suffix in (".zip", ".csv"):
+        if str(p) not in _DAYS:                      # 86 400 secondes : chargé une fois par processus
+            _DAYS[str(p)] = load_binance_klines(p)
+        return _DAYS[str(p)]
+    return p
+
+
+def make_replay_env(session, continuous: bool = False, T: int = T_REPLAY, **overrides) -> MarketMakingEnv:
+    """Rejeu de prix réels avec A, k, tick, φ du marché calibré (ou ceux passés dans `overrides`)."""
+    sim = MarketSim.replay(load_real(session), horizon=T, **overrides)
     return MarketMakingEnv(sim=sim, T=T, continuous_actions=continuous)
 
 

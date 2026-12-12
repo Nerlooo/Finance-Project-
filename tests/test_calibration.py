@@ -66,3 +66,23 @@ def test_market_yaml_egal_a_la_calibration():
     assert cfg["tick"] == grid_tick(cfg["k"])                          # D7
     p_data, p_model = cal["diagnostics"]["fill_prob_levels_data"], cal["diagnostics"]["fill_prob_levels_model"]
     assert np.allclose(p_data, p_model, atol=0.02)                     # le modèle colle aux niveaux cotés
+
+
+def test_bougies_une_seconde(tmp_path):
+    """load_binance_klines : clôture = mid, plus bas = transaction vendeuse, plus haut = acheteuse."""
+    import io
+    import zipfile
+    from finance_project.sim.calibration import fill_curve, load_binance_klines
+    t0 = 1796774400000000                                   # microsecondes, comme les fichiers récents
+    rows = []
+    for i, (lo, hi, cl) in enumerate([(99.0, 101.0, 100.0), (96.0, 100.5, 100.0), (99.5, 104.0, 100.0)]):
+        o = t0 + i * 1_000_000
+        rows.append(f"{o},{cl},{hi},{lo},{cl},1,{o + 999_999},100,3,0.5,50,0")
+    z = tmp_path / "BTCUSDT-1s-test.zip"
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("BTCUSDT-1s-test.csv", "\n".join(rows) + "\n")
+    md = load_binance_klines(z)
+    assert list(md.mid) == [100.0, 100.0, 100.0] and md.ts_ms[0] == t0 // 1000 + 1000
+    pb, pa = fill_curve(md, np.array([3.5]))
+    # seconde 2 : plus bas 96 ≤ 100 − 3,5 (achat exécuté) ; seconde 3 : plus haut 104 ≥ 103,5 (vente exécutée)
+    assert pb[0] == pytest.approx(0.5) and pa[0] == pytest.approx(0.5)
